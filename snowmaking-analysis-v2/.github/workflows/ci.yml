@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Python 3.13 core
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install build frontend and lightweight test dependency
+        run: >-
+          python -m pip install --disable-pip-version-check
+          "build>=1.2.2" "Pillow>=10.4.0"
+
+      - name: Compile standalone core
+        run: >-
+          python -m compileall -q src/snowmaking cloud_handler.py
+
+      - name: Compile archived compatibility scripts
+        run: >-
+          python -m compileall -q "older-files/snowmaking analysis"
+          older-files/snowmaking_trainer.py
+
+      - name: Run offline unit tests
+        run: PYTHONPATH=src python -m unittest discover -s tests -v
+
+      - name: Build wheel
+        run: python -m build --wheel
+
+      - name: Install wheel without optional runtime dependencies
+        run: python -m pip install --no-deps dist/*.whl
+
+      - name: Smoke-test installed CLI
+        run: snowmaking --help

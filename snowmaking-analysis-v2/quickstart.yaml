@@ -1,0 +1,355 @@
+schema_version: 2
+document:
+  title: Snowmaking Operator Quickstart
+  updated: "2026-08-09"
+  canonical_roadmap: docs/ROADMAP.yaml
+  repository_rule: Run commands from the repository root unless --root is explicit.
+
+scope:
+  system_type: advisory_event_driven_processing
+  equipment_control: prohibited
+  production_predictions_become_labels: false
+  training_and_promotion: explicit_human_steps_only
+  current_state: >-
+    The shared local processing core and governance commands are usable, but
+    retraining, production recommendations, and cloud deployment remain
+    blocked by the Phase-0 gates.
+
+prerequisites:
+  python: "3.13.9 or newer"
+  required_for_core:
+    - Python virtual environments
+    - Pillow for image verification
+  optional:
+    cloud: Google Cloud SDK libraries and Application Default Credentials
+    legacy_cv: TensorFlow and the legacy model bundle
+    legacy_ocr: Tesseract and/or PaddleOCR
+  secrets_rule: >-
+    Do not commit provider credentials, bucket names with sensitive context,
+    service-account keys, or local environment files.
+
+setup:
+  standard_install:
+    commands:
+      - "python -m venv .venv"
+      - "source .venv/bin/activate"
+      - "python -m pip install --upgrade pip"
+      - "python -m pip install -e ."
+      - "snowmaking --help"
+    windows_activation: '.venv\Scripts\activate'
+  cloud_extra:
+    command: 'python -m pip install -e ".[cloud]"'
+    note: >-
+      Installing the extra does not deploy anything. Cloud Run, Eventarc, IAM,
+      storage lifecycle, bounded scaling, and billing-alert definitions are in
+      infra/terraform, but an operator must review, initialize, plan, apply,
+      and verify them before any production use.
+  lightweight_source_checkout:
+    commands:
+      - "python -m pip install Pillow"
+      - "PYTHONPATH=src python -m snowmaking --help"
+    note: >-
+      This is sufficient for CLI help, core unit tests, and preflight. Use the
+      installed snowmaking command in normal operation.
+  legacy_ocr_system_dependency:
+    linux_command: "sudo apt install tesseract-ocr"
+    note: Needed only when an explicitly invoked legacy Tesseract workflow uses it.
+
+configuration:
+  registry:
+    template: config/registry.v1.example.json
+    active_local_path: config/registry.v1.json
+    bootstrap_command: "cp config/registry.v1.example.json config/registry.v1.json"
+    required_replacements:
+      - resort_id_and_timezone
+      - camera_id_and_active_view
+      - original_image_dimensions
+      - raw_ROI_geometry_and_terrain_zone_ids
+      - station_ids_and_station_metadata
+      - active_immutable_model_ids
+      - uploader_prefix_mappings
+    warning: >-
+      The example deliberately contains replace_with_* placeholders. Copying
+      it does not make the configuration production-ready.
+  incoming_contract: "incoming/{resort_id}/{camera_id}/{object_name}"
+  legacy_prefixes: >-
+    Existing uploader prefixes are accepted only when explicitly mapped in a
+    reviewed versioned registry.
+  required_external_values:
+    - camera_and_station_identifiers
+    - coordinates_and_elevation
+    - IANA_timezones
+    - measurement_units
+    - provider_credentials_when_required
+    - cloud_bucket_and_project_names
+
+exit_codes:
+  "0": >-
+    Command completed. For process-image this also includes duplicate events
+    and completed records with explicitly listed missing constraints.
+  "1": Runtime, configuration, validation, or persistence error.
+  "2": >-
+    Safety gate blocked the operation, an image was quarantined, or argparse
+    rejected command usage.
+  "130": Interrupted before a command-specific handler consumed Ctrl+C.
+  local_runner_interrupt_note: >-
+    run-local catches Ctrl+C, prints that it stopped, and returns the most
+    severe status accumulated during that run.
+
+current_blockers:
+  authoritative_command: "snowmaking preflight --image-root PATH --json"
+  expected_in_this_checkout:
+    - ROI_GRID_COLLISION
+    - IMAGE_ASSETS_MISSING
+    - LABELS_FILE_MISSING
+    - TIMESTAMP_ROI_CONFIG_INVALID
+    - TIMESTAMP_LABELS_MISSING
+    - WEATHER_PROVIDER_METADATA_MISSING
+    - SPLIT_MANIFEST_MISSING
+    - MODEL_BUNDLE_MISSING
+    - RUNTIME_REGISTRY_MISSING
+  additional_weather_note: >-
+    The included historical CSV also contains cadence gaps, structural
+    missingness, sentinel pairs, and unresolved local-time/DST evidence.
+  rule: >-
+    Do not remove blockers from documentation by hand. Supply or repair the
+    evidence, rerun preflight, and use its ordered blocking_reasons.
+
+local_layout:
+  example:
+    - "local-inbox/incoming/resort-a/camera-a/2026-01-01T120000Z.jpg"
+    - "data/snowmaking.sqlite3"
+    - "data/artifacts/{namespace}/sha256/{first_two_hex}/{sha256}"
+    - "review-exchange/{review_item_id}/manifest.json"
+    - "review-exchange/{review_item_id}/image.jpg"
+    - "review-exchange/{review_item_id}/review.json"
+  behavior:
+    - SQLite records are append-only; corrections create later versions.
+    - Local artifacts are content-addressed and are never silently overwritten.
+    - Repeated scans reuse the same local generation identity and do not repeat downstream work.
+
+commands:
+  - name: preflight
+    availability: implemented
+    mutation: none
+    purpose: Inventory Phase-0 evidence and decide retraining readiness.
+    examples:
+      - "snowmaking preflight"
+      - "snowmaking preflight --image-root data/training/images"
+      - "snowmaking preflight --image-root data/imported/images --json"
+    result:
+      exit_0: Every required readiness gate passed.
+      exit_2: One or more ordered blocking reasons remain.
+    notes:
+      - --image-root is repeatable.
+      - Pillow is imported only if image files need verification.
+      - The command does not train, fetch network data, or write a report file.
+
+  - name: process-image
+    availability: implemented
+    mutation: SQLite metadata and immutable local artifacts
+    purpose: Process one finalized-image equivalent through the shared core.
+    canonical_path_example: >-
+      snowmaking process-image
+      local-inbox/incoming/resort-a/camera-a/frame.jpg
+      --event-root local-inbox
+      --registry config/registry.v1.json
+    explicit_identity_example: >-
+      snowmaking process-image local-inbox/manual/frame.jpg
+      --resort-id resort-a --camera-id camera-a
+      --registry config/registry.v1.json
+    optional_legacy_visibility_example: >-
+      snowmaking process-image local-inbox/manual/frame.jpg
+      --resort-id resort-a --camera-id camera-a
+      --legacy-model older-files/models/legacy.keras
+      --legacy-config older-files/models/legacy_config.json
+    safety_notes:
+      - --resort-id and --camera-id must be supplied together.
+      - --legacy-model and --legacy-config must be supplied together.
+      - The legacy adapter exposes only clear/non-clear visibility evidence.
+      - A legacy non-clear result is an abstention, never an active-snowmaking claim.
+
+  - name: run-local
+    availability: implemented
+    mutation: SQLite metadata and immutable local artifacts
+    purpose: Poll a local incoming tree and submit each file as an idempotent event.
+    scan_once: >-
+      snowmaking run-local local-inbox --once
+      --registry config/registry.v1.json
+    idle_runner: >-
+      snowmaking run-local local-inbox --interval-seconds 15
+      --registry config/registry.v1.json
+    notes:
+      - The watch root must already exist.
+      - Keep files below incoming/{resort_id}/{camera_id}/.
+      - Each scan submits finalized-file equivalents through the shared event core.
+      - Webcam API polling and Firebase object synchronization are not implemented yet.
+
+  - name: sync-review
+    availability: implemented_for_local_packages
+    mutation: review export files or append-only SQLite corrections
+    export_example: >-
+      snowmaking sync-review --export-dir review-exchange --limit 25
+    import_example: >-
+      snowmaking sync-review --import-dir review-exchange
+    reviewer_submission:
+      file: "review-exchange/{review_item_id}/review.json"
+      required_fields:
+        - review_item_id
+        - reviewer_id
+        - reviewed_at_with_UTC_offset
+        - reviewed_labels_for_every_required_ROI
+    safety_notes:
+      - Exporting does not mark a review resolved.
+      - Only an explicit reviewer submission creates a canonical human annotation.
+      - Production predictions are evidence in the package, not default labels.
+      - Corrections append versions instead of overwriting prior review history.
+
+  - name: train-candidate
+    availability: guarded_but_engine_pending
+    mutation: none
+    example: "snowmaking train-candidate --images data/training/images"
+    current_result: >-
+      Always exits 2. It reports either phase_0_preflight_failed or
+      manifest_aware_crop_first_candidate_trainer_not_yet_implemented.
+    safety_note: >-
+      The command intentionally refuses to call the random-split legacy
+      trainer or overwrite an active model.
+
+  - name: evaluate-candidate
+    availability: evaluation_registration_only
+    mutation: append-only SQLite evaluation record
+    blocked_example: "snowmaking evaluate-candidate MODEL_CANDIDATE_ID"
+    register_example: >-
+      snowmaking evaluate-candidate MODEL_CANDIDATE_ID
+      --report evaluation.json
+    required_report_fields:
+      - passed
+      - test_manifest_id
+      - metrics
+      - gates
+      - evaluator_version
+    safety_notes:
+      - The command does not run the locked evaluator yet.
+      - The candidate must already exist in the local candidate registry.
+      - An independently produced report must use a locked event-grouped test.
+      - A false passed value returns exit 2.
+
+  - name: publish-candidate
+    availability: implemented
+    mutation: immutable local artifacts and append-only SQLite candidate record
+    example: >-
+      snowmaking publish-candidate candidate-bundle/
+      --lineage lineage.json
+      --model-kind visibility
+    required_lineage_fields:
+      - dataset_id
+      - split_manifest_id
+      - seed
+      - environment_id
+      - source_hashes
+      - target
+      - compatibility
+    compatibility_fields:
+      camera_view_ids: nonempty array of declared compatible view IDs
+      image_dimensions: '[positive_width, positive_height]'
+      roi_ids: ordered nonempty array matching the serving configuration
+      preprocessing_version: immutable nonempty preprocessing contract ID
+    safety_notes:
+      - Publication assigns an immutable candidate ID.
+      - Publication never changes an active model pointer.
+      - production_active=true is rejected in lineage.
+
+  - name: promote-model
+    availability: implemented_governance_gate
+    mutation: versioned active-pointer compare-and-set
+    first_activation_example: >-
+      snowmaking promote-model MODEL_CANDIDATE_ID
+      --pointer active:visibility:CAMERA_VIEW_ID
+      --approve MODEL_CANDIDATE_ID
+      --reason "approved locked-test candidate"
+    replacement_example: >-
+      snowmaking promote-model NEW_CANDIDATE_ID
+      --pointer active:visibility:CAMERA_VIEW_ID
+      --approve NEW_CANDIDATE_ID
+      --expected-active CURRENT_CANDIDATE_ID
+      --reason "approved replacement"
+    rollback_example: >-
+      snowmaking promote-model PRIOR_CANDIDATE_ID
+      --pointer active:visibility:CAMERA_VIEW_ID
+      --approve PRIOR_CANDIDATE_ID
+      --expected-active CURRENT_CANDIDATE_ID
+      --reason "rollback after regression"
+    required_gates:
+      - Candidate exists.
+      - Latest registered evaluation passed.
+      - Pointer is active:{model_kind}:{camera_view_id} for a view declared by the candidate.
+      - --approve exactly equals the candidate ID.
+      - Expected active pointer matches current state when supplied.
+
+review_and_candidate_flow:
+  current_human_review:
+    - Run process-image or run-local.
+    - Export pending review packages with sync-review.
+    - Inspect evidence and write every required ROI label using one of the five choices.
+    - Import the packages; immutable human annotations are appended.
+  future_training_flow:
+    - Freeze a canonical human-reviewed dataset and leakage-safe split manifest.
+    - Pass preflight.
+    - Train an immutable candidate with the pending crop-first trainer.
+    - Publish the immutable bundle without activation.
+    - Evaluate on the locked event-grouped test and register the report.
+    - Promote only with explicit approval; retain the prior candidate for rollback.
+  current_limitation: >-
+    The future training flow cannot complete today because train-candidate and
+    the locked evaluation engine are intentionally blocked/pending.
+
+safe_legacy_tools:
+  archive_root: older-files
+  notice: >-
+    These commands run the archived prototype. Its configs and generated
+    labels, models, metrics, and review data remain under older-files/.
+  tools:
+    - command: 'python "older-files/snowmaking analysis/cv_label_images.py"'
+      allowed_use: Draw ROIs and create human labels with the five semantic choices.
+      caution: >-
+        This is a Tkinter compatibility UI. Its output must still pass unified
+        preflight before entering a canonical dataset.
+    - command: 'python "older-files/snowmaking analysis/timestamp_labeler.py"'
+      allowed_use: Create human timestamp benchmark labels.
+      caution: Timestamp labels require timezone/provenance repair before training use.
+    - command: 'python "older-files/snowmaking analysis/flagged_review.py"'
+      allowed_use: Review the legacy flagged queue into immutable reviewed-image keys.
+      caution: This is separate from sync-review packages used by the shared core.
+    - command: 'python "older-files/snowmaking analysis/help.py"'
+      allowed_use: Read legacy script docstrings without importing or executing them.
+  legacy_model_rule: >-
+    Use a legacy model through process-image/run-local only with both explicit
+    --legacy-model and --legacy-config arguments. Its true target remains
+    clear/non-clear.
+
+prohibited_validation_shortcuts:
+  - Do not launch a GUI merely to prove imports or syntax.
+  - Do not call live webcam or weather services merely as a validation step.
+  - Do not run older-files/train.sh or the legacy trainer while Phase-0 gates are blocked.
+  - Do not treat compileall as validation of GUI, cloud, network, or model behavior.
+  - Do not treat historical random-split metrics as locked-test production evidence.
+  - Do not select thresholds or calibration after inspecting locked test labels.
+  - Do not copy a candidate over an active model file.
+  - Do not auto-label from production predictions.
+  - Do not auto-promote or silently replace an active pointer.
+  - Do not describe suitability, behavior, and observed activity as one output.
+  - Do not issue equipment commands.
+
+safe_validation:
+  commands:
+    - "PYTHONPATH=src python -m unittest discover -s tests -v"
+    - >-
+      python -m compileall -q src/snowmaking cloud_handler.py
+      "older-files/snowmaking analysis" older-files/snowmaking_trainer.py
+    - "snowmaking --help"
+    - "snowmaking preflight --json"
+  interpretation: >-
+    Report exactly which offline checks ran. Data-, model-, GUI-, network-,
+    cloud-, and field-dependent behavior remains unverified until its own
+    acceptance test is performed.

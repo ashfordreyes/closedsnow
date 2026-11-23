@@ -1,0 +1,137 @@
+# Virtual environment
+venv/
+.venv/
+env/
+
+# Image datasets
+mountain_photos/
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.bmp
+*.tiff
+*.webp
+
+# Video files
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.flv
+*.wmv
+
+# Extracted frames and training data
+extracted_frames/
+training_data/
+datasets/
+labeled_data/
+
+# Trained models and model outputs
+*.pkl
+*.joblib
+*.h5
+*.pt
+*.pth
+*.onnx
+*.pb
+models/
+runs/
+weights/
+checkpoints/
+
+# Numpy arrays (background models, cached features, etc.)
+*.npz
+*.npy
+
+# Logs
+*.log
+logs/
+older-files/data/
+older-files/metrics/
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Cloud / credentials
+google-cloud-backup/
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_rsa.pub
+.netrc
+secrets/
+*credential*.json
+*service-account*.json
+firebase-adminsdk*.json
+firebase.json
+.firebaserc
+
+# JSON — ignore generated/data files; allow reviewed configs and test fixtures
+*.json
+!older-files/roi_config.json
+!older-files/timestamp_roi_config.json
+!docs/audits/2026-08-08-snowmaking-repository-audit/artifact.json
+!config/
+!config/**/*.json
+!tests/fixtures/
+!tests/fixtures/**
+
+# Credential-shaped JSON stays ignored even inside tracked config/fixtures.
+*credential*.json
+*service-account*.json
+firebase-adminsdk*.json
+firebase.json
+
+# CSV — label datasets grow large as labeling continues
+*.csv
+!tests/fixtures/
+!tests/fixtures/**
+
+# Never let fixture allow-lists expose credential-shaped files.
+*credential*.json
+*service-account*.json
+firebase-adminsdk*.json
+firebase.json
+
+# Verification and runtime output logs
+verification_log.json
+
+# OS
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*Zone.Identifier
+!older-files/data (2).jsonZone.Identifier
+
+# IDE
+.vscode/
+.idea/
+
+# Terraform local state, variable values, overrides, and saved plans
+.terraform/
+*.tfstate
+*.tfstate.*
+terraform.tfvars
+terraform.tfvars.json
+*.auto.tfvars
+*.auto.tfvars.json
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json

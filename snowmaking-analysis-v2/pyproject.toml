@@ -1,0 +1,44 @@
+[project]
+name = "snowmaking-analysis"
+version = "1.0.0"
+description = "Snowmaking analysis and prediction system with ML and CV capabilities"
+requires-python = ">=3.13.9"
+dependencies = [
+    "Pillow>=10.4.0",
+]
+
+[project.optional-dependencies]
+legacy = [
+    "joblib>=1.4.0",
+    "matplotlib>=3.9.0",
+    "numpy>=1.26.0",
+    "opencv-python>=4.9.0",
+    "paddleocr>=2.9.0",
+    "paddlepaddle>=3.0.0",
+    "pandas>=2.2.0",
+    "pytesseract>=0.3.10",
+    "requests>=2.32.0",
+    "scikit-learn>=1.5.0",
+    "scipy>=1.13.0",
+    "tensorflow>=2.17.0",
+]
+cloud = [
+    "cloudevents>=2.2.0",
+    "functions-framework>=3.10.2",
+    "google-cloud-firestore>=2.28.0",
+    "google-cloud-storage>=3.13.0",
+]
+
+[project.scripts]
+snowmaking = "snowmaking.cli:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["snowmaking*"]

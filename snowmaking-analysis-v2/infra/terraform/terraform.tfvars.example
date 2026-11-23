@@ -1,0 +1,59 @@
+# Copy to an untracked terraform.tfvars and replace every example value.
+# These are identifiers/placeholders, never credentials.
+project_id         = "example-project"
+region             = "us-central1"
+eventarc_location  = null
+billing_account_id = "000000-000000-000000"
+
+# The incoming/Firebase bucket must already exist. Keep it separate from the
+# evidence bucket so evidence/config/model writes cannot recursively trigger.
+source_bucket_name   = "example-project-snowmaking-incoming"
+evidence_bucket_name = "example-project-snowmaking-evidence"
+bucket_location      = "us-central1"
+
+# Always replace the zero digest with the reviewed Artifact Registry digest.
+container_image = "us-central1-docker.pkg.dev/example-project/snowmaking/snowmaking-processor@sha256:0000000000000000000000000000000000000000000000000000000000000000"
+
+# Immutable object within evidence_bucket_name. Activation pointers remain in
+# Firestore and are changed only by an explicit approved promotion workflow.
+registry_object = "configuration/sha256/00/0000000000000000000000000000000000000000000000000000000000000000"
+
+# This callable must be present in the digest-pinned image and return reviewed,
+# non-control ProcessingServices (models, weather cache, behavior, outcomes).
+processing_services_factory = "deployment.snowmaking_services:create_services"
+
+environment             = "shadow"
+cloud_run_cpu           = "2"
+cloud_run_memory        = "4Gi"
+request_timeout_seconds = 300
+max_instances           = 4
+container_concurrency   = 1
+
+# Application-level allowances require enforcement by the future cloud
+# adapter. Infrastructure max_instances/concurrency are enforced by Cloud Run.
+application_retry_budget     = 5
+weather_requests_daily_limit = 1000
+ocr_requests_daily_limit     = 1000
+
+# Firebase projects normally already have the (default) Firestore database.
+# Set true only for a new database, or import the existing database first.
+manage_firestore_database = false
+firestore_database_name    = "(default)"
+firestore_location         = "nam5"
+active_pointer_collection  = "active_versions"
+
+retention_period_seconds = 2592000
+nearline_age_days        = 30
+coldline_age_days        = 90
+archive_age_days         = 365
+
+# Budget alerts do not cap or stop spending. Default Billing IAM recipients
+# remain enabled; add full Monitoring channel resource IDs if desired.
+monthly_budget_units            = 100
+budget_currency_code            = "USD"
+budget_thresholds               = [0.5, 0.9, 1.0]
+budget_notification_channel_ids = []
+
+labels = {
+  owner = "replace-with-team"
+}

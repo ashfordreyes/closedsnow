@@ -1,0 +1,10 @@
+# Send only the installable runtime package to the Docker builder. This
+# allow-list excludes datasets, models, reviews, Terraform state, credentials,
+# local environments, and everything under older-files/ by construction.
+**
+!Dockerfile
+!.dockerignore
+!cloud_handler.py
+!pyproject.toml
+!src/
+!src/**
