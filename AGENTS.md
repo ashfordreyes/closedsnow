@@ -6,13 +6,13 @@ Project: closedsnow. Read this file at the start of every session. These rules a
 
 | Path | Purpose | Write mode |
 |---|---|---|
-| `docs/prompts/prompts.txt`, `prompts1.txt`, `prompts2.txt`, ... | Log of every user prompt and agent reply | append only |
+| `docs/conversations/prompts.md`, `prompts1.md`, `prompts2.md`, ... | Log of every user prompt and agent reply | append only |
 | `changelog.txt` | One line per change: what, how, why | append only |
 | `docs/adr/NNNN-short-title.md` | Architecture decision records, one file each | add new files; only edit an old ADR's Status line |
 
 Never rewrite, reorder, or delete past lines in the prompt logs or `changelog.txt`. If an entry was wrong, append a correcting entry.
 
-## 1. Prompt log — log every exchange
+## 1. Conversation log — log every exchange
 
 One line per message, in this exact format:
 
@@ -21,11 +21,12 @@ YYYY-MM-DD HH:MM:SSZ user: <text>
 YYYY-MM-DD HH:MM:SSZ agent: <text>
 ```
 
-- Use the script: `docs/prompts/log-prompt.sh user "<text>"` or `docs/prompts/log-prompt.sh agent "<text>"`. It stamps the UTC time, flattens newlines to ` ⏎ `, and handles rotation. Never guess the time.
+- These rules apply to every agent and tool that works in this repo (Claude Code, Codex, Cursor, ...) and in any environment, so the history is complete whichever agent is used. If you cannot run the script, append the line by hand in the same format and file.
+- Use the script: `docs/conversations/log-prompt.sh user "<text>"` or `docs/conversations/log-prompt.sh agent "<text>"`. It stamps the UTC time, flattens newlines to ` ⏎ `, and handles rotation. Never guess the time.
 - Log the user's prompt **before** doing any other work on it. Log your reply **as the last step** of the turn.
 - Log text in full and verbatim: the user's prompt as written, and your reply as you said it to the user (not tool calls or thinking). Never condense or truncate.
 - Redact secrets (API keys, tokens, passwords) as `[REDACTED]`.
-- Rotation: the log starts as `prompts.txt`. When the newest file reaches 200 lines, a new one is started: `prompts1.txt`, then `prompts2.txt`, and so on. The script does this automatically. If you must append by hand, follow the same rule. Full history = the files read in numeric order.
+- Rotation: the log starts as `prompts.md`. When the newest file reaches 200 lines, a new one is started: `prompts1.md`, then `prompts2.md`, and so on. The script does this automatically. If you must append by hand, follow the same rule. Full history = the files read in numeric order.
 
 ## 2. changelog.txt — one line per change
 
