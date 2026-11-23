@@ -1,6 +1,6 @@
 # ADR-0006: Conversation logs are Markdown files in docs/conversations/
 - Date: 2026-11-23
-- Status: accepted
+- Status: accepted; amended by ADR-0010
 - Context: The user wants a complete log of every conversation, whichever agent or tool is used, stored as `.md` and kept under `docs/` in a subdirectory called `conversations/`. The log holds both sides of each exchange, so `prompts/` was too narrow a name.
 - Decision: The log lives in `docs/conversations/` as `prompts.md`, `prompts1.md`, `prompts2.md`, ... (same line format, same 200-line rotation, same append-only rule). The helper script moved with it to `docs/conversations/log-prompt.sh`. Existing content was renamed from `.txt` to `.md` without changing any line. AGENTS.md now states the logging rules apply to every agent and tool, with a hand-append fallback when the script can't be run. CLAUDE.md is unchanged: it only imports AGENTS.md (ADR-0001), so Claude Code picks up the new rules from there; other agents that read AGENTS.md get the same rules. `changelog.txt` stays `.txt`.
 - Alternatives: Keep `docs/prompts/*.txt` (rejected by the user); a separate file per session or per day (easier to browse, but breaks the single ordered history and the rotation rule); add rules to CLAUDE.md directly (would duplicate AGENTS.md and let the two drift).
