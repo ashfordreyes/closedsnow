@@ -21,11 +21,10 @@ YYYY-MM-DD HH:MM:SSZ user: <text>
 YYYY-MM-DD HH:MM:SSZ agent: <text>
 ```
 
-- These rules apply to every agent and tool that works in this repo (Claude Code, Codex, Cursor, ...) and in any environment, so the history is complete whichever agent is used. If you cannot run the script, append the line by hand in the same format and file.
-- Use the script: `docs/conversations/log-prompt.sh user "<text>"` or `docs/conversations/log-prompt.sh agent "<text>"`. It stamps the UTC time, flattens newlines to ` ⏎ `, and handles rotation. Never guess the time.
-- Log the user's prompt **before** doing any other work on it. Log your reply **as the last step** of the turn.
-- Log text in full and verbatim: the user's prompt as written, and your reply as you said it to the user (not tool calls or thinking). Never condense or truncate.
-- Redact secrets (API keys, tokens, passwords) as `[REDACTED]`.
+- **Claude Code logs automatically through hooks** (ADR-0010): `.claude/settings.json` runs `docs/conversations/log-hook.py` on UserPromptSubmit (logs the prompt) and Stop (logs the visible reply text). Claude Code agents must NOT also log by hand, or lines get duplicated. The hook logs only the prompt and the assistant's visible text; thinking and tool calls are never logged.
+- Agents and tools without hooks (Codex, Cursor, ...) must follow the manual rule so the history stays complete: use `docs/conversations/log-prompt.sh user "<text>"` or `docs/conversations/log-prompt.sh agent "<text>"` (stamps the UTC time, flattens newlines to ` ⏎ `, handles rotation; never guess the time), log the user's prompt before other work and your reply as the last step. If you cannot run the script, append the line by hand in the same format and file.
+- Log text in full and verbatim, never condensed or truncated.
+- Secrets (API keys, tokens, passwords) are logged as `[REDACTED]`; the hook redacts common patterns, so still avoid pasting secrets.
 - Rotation: the log starts as `prompts.md`. When the newest file reaches 200 lines, a new one is started: `prompts1.md`, then `prompts2.md`, and so on. The script does this automatically. If you must append by hand, follow the same rule. Full history = the files read in numeric order.
 
 ## 2. changelog.txt — one line per change
