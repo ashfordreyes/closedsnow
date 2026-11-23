@@ -1,6 +1,6 @@
 # ADR-0005: Monorepo scope, rationale and proposed layout
 - Date: 2026-11-23
-- Status: proposed
+- Status: accepted (approved by the user 2026-11-23)
 - Context: The user clarified (extending ADR-0004) that the repo will hold ML forecasting models, CV models, an API and a frontend. They chose a monorepo so a coding agent has the whole project's context in one place, which is also why the repo keeps prompt logs and ADRs.
 - Decision: Top-level directories, one per component, each with its own dependency manifest so heavy and conflicting dependencies (for example a deep-learning stack for CV versus LightGBM for forecasting) do not collide: `forecast/` (weather ML), `vision/` (CV models, added only when approved), `api/` (service exposing forecasts and results), `web/` (frontend), `contracts/` (versioned JSON schemas for forecast output and API payloads, the interface between components), `docs/` (ADRs, prompt logs, architecture map). Agent rules stay in the single root AGENTS.md (ADR-0001); a short `docs/architecture.md` will map each directory to its purpose, entry points and test command so an agent can orient quickly. Large data and model artifacts are gitignored and described in docs, not committed. Only `forecast/` is built now; the other directories are not created until their stage is approved.
 - Alternatives: Separate repos per component (agent loses cross-component context); one flat Python package with everything (dependency conflicts, unclear boundaries).
