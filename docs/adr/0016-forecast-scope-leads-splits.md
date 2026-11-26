@@ -1,0 +1,7 @@
+# ADR-0016: Forecast scope: 1-24 h leads, 6-hourly, base and peak separately, 2025-26 held out
+- Date: 2026-11-26
+- Status: accepted
+- Context: ADR-0014 chose 2 m temperature as the target. The user wants the website refreshed about every 6 h, forecasts out to 24 h, separate base and peak forecasts because the elevation difference decides snow versus rain, and accuracy that matters most near freezing. The user says the base and peak sensors have no siting problem, so the roughly 9 F peak-colder-than-base gap at 6 AM local time is treated as real weather.
+- Decision: Issue forecasts at HRRR inits 00/06/12/18 UTC, lead hours 1-24, for two targets (base thermometer, peak sensor). Train on the 2023-24 and 2024-25 cold seasons, validate on a later block within them, and test once on 2025-26. Evaluation reports error overall and separately for observed or forecast temperatures near freezing; the loss may weight the near-freezing range more (decided when modelling). Inference every 6 h is cheap: fetch three small tiles and run a tree model, no GPU.
+- Alternatives: Base only first (rejected, snow versus rain needs the peak). Leads 1-6 h only (rejected, guns run overnight). Hourly issue times (about 9 GB per variable to download).
+- Consequences: Training rows are init x lead x site. The peak has about 6.7% missing hours in the cold season, so peak targets with gaps are dropped, and live inference needs a fallback when the peak sensor is stale. Only one season is a true test, so results can swing with that winter's weather.
