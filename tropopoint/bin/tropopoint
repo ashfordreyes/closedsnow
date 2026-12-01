@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Local development launcher for Tropopoint."""
+
+import os
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+from collections import deque
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKEND = ROOT / "backend"
+FRONTEND = ROOT / "frontend"
+
+BACKEND_SETUP = """\
+cd backend
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e ."""
+
+FRONTEND_SETUP = """\
+cd frontend
+npm install"""
+
+BUFFER_LINES = 500
+FRAME_INTERVAL = 0.1
+TERM_GRACE = 5.0
+
+RESET = "\x1b[0m"
+DIM = "\x1b[2m"
+BOLD = "\x1b[1m"
+GREEN = "\x1b[32m"
+RED = "\x1b[31m"
+
+
+class Service:
+    def __init__(self, name, command, cwd, env, url):
+        self.name = name
+        self.command = command
+        self.cwd = cwd
+        self.env = env
+        self.url = url
+        self.process = None
+        self.lines = deque(maxlen=BUFFER_LINES)
+        self.lock = threading.Lock()
+        self.dirty = True
+
+    def start(self):
+        self.process = subprocess.Popen(
+            self.command,
+            cwd=self.cwd,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            start_new_session=True,
+        )
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            with self.lock:
+                self.lines.append(line.rstrip("\n"))
+                self.dirty = True
+        with self.lock:
+            self.dirty = True
+
+    def status(self):
+        if self.process is None:
+            return "pending", None
+        code = self.process.poll()
+        if code is None:
+            return "running", self.process.pid
+        return f"exited {code}", None
+
+    def tail(self, count):
+        with self.lock:
+            self.dirty = False
+            return list(self.lines)[-count:]
+
+    def stop(self):
+        if self.process is None or self.process.poll() is not None:
+            return
+        try:
+            os.killpg(self.process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        try:
+            self.process.wait(timeout=TERM_GRACE)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            self.process.wait()
+
+
+def parse_dotenv(path):
+    values = {}
+    if not path.is_file():
+        return values
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        values[key.strip()] = value
+    return values
+
+
+def build_env(defaults, dotenv_path):
+    env = dict(defaults)
+    env.update(parse_dotenv(dotenv_path))
+    env.update(os.environ)
+    return env
+
+
+def preflight():
+    problems = []
+    if not (BACKEND / ".venv" / "bin" / "uvicorn").is_file():
+        problems.append(("backend/.venv is not set up", BACKEND_SETUP))
+    if not (FRONTEND / "node_modules").is_dir():
+        problems.append(("frontend/node_modules is missing", FRONTEND_SETUP))
+    if not problems:
+        return
+    for headline, commands in problems:
+        print(f"{headline}. From the repository root, run:\n", file=sys.stderr)
+        print(commands + "\n", file=sys.stderr)
+    sys.exit(1)
+
+
+def clip(text, width):
+    return text if len(text) <= width else text[: max(0, width - 1)] + "…"
+
+
+def render(services, out):
+    size = shutil.get_terminal_size((100, 30))
+    column = max(20, (size.columns - 3) // 2)
+    body_height = max(3, size.lines - 4)
+
+    frame = ["\x1b[H\x1b[2J"]
+
+    headers = []
+    for service in services:
+        state, pid = service.status()
+        color = GREEN if state == "running" else RED
+        suffix = f" pid {pid}" if pid else ""
+        label = f"{BOLD}{service.name}{RESET} {color}{state}{RESET}{DIM}{suffix}{RESET}"
+        plain = f"{service.name} {state}{suffix}"
+        headers.append(label + " " * max(0, column - len(plain)))
+    frame.append(f"{headers[0]} │ {headers[1]}\n")
+    frame.append(f"{DIM}{'─' * column}─┼─{'─' * column}{RESET}\n")
+
+    urls = [clip(s.url, column) for s in services]
+    frame.append(
+        f"{DIM}{urls[0]:<{column}}{RESET} │ {DIM}{urls[1]:<{column}}{RESET}\n"
+    )
+
+    columns = []
+    for service in services:
+        tail = [clip(line, column) for line in service.tail(body_height)]
+        columns.append([""] * (body_height - len(tail)) + tail)
+
+    for left, right in zip(*columns):
+        frame.append(f"{left:<{column}} {DIM}│{RESET} {right}\n")
+
+    frame.append(f"{DIM}Ctrl-C to stop both{RESET}")
+    out.write("".join(frame))
+    out.flush()
+
+
+def start_dev(prod=False):
+    preflight()
+
+    if prod:
+        print("Building frontend (production)...", flush=True)
+        if subprocess.run(["npm", "run", "build"], cwd=FRONTEND).returncode != 0:
+            sys.exit("frontend build failed")
+
+    backend_env = build_env(
+        {
+            "RADAR_ALLOWED_ORIGIN": "http://localhost:3000",
+        },
+        BACKEND / ".env",
+    )
+    # The page calls the backend directly at http://127.0.0.1:8000 (lib/api.ts).
+    frontend_env = build_env({}, FRONTEND / ".env.local")
+
+    services = [
+        Service(
+            "backend",
+            [str(BACKEND / ".venv" / "bin" / "uvicorn"), "app.main:app"] + ([] if prod else ["--reload"]),
+            BACKEND,
+            backend_env,
+            "http://localhost:8000/docs",
+        ),
+        Service(
+            "frontend",
+            # The production build is a static export, so any file server will do.
+            [sys.executable, "-m", "http.server", "3000", "--directory", "out"] if prod else ["npm", "run", "dev"],
+            FRONTEND,
+            frontend_env,
+            "http://localhost:3000",
+        ),
+    ]
+
+    out = sys.stdout
+    redraw = threading.Event()
+    stopping = threading.Event()
+    signal.signal(signal.SIGWINCH, lambda *_: redraw.set())
+    # Explicit handlers rather than relying on KeyboardInterrupt: a background job
+    # inherits SIG_IGN for SIGINT, and SIGHUP (closed terminal) and SIGTERM kill the
+    # process outright before any cleanup runs — each would orphan both servers on 8000
+    # and 3000.
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda *_: stopping.set())
+
+    out.write("\x1b[?1049h\x1b[?25l")
+    out.flush()
+    try:
+        for service in services:
+            service.start()
+        states = [None, None]
+        while not stopping.is_set():
+            current = [s.status()[0] for s in services]
+            if (
+                redraw.is_set()
+                or current != states
+                or any(s.dirty for s in services)
+            ):
+                redraw.clear()
+                states = current
+                render(services, out)
+            time.sleep(FRAME_INTERVAL)
+    finally:
+        out.write("\x1b[?25h\x1b[?1049l")
+        out.flush()
+        for service in services:
+            service.stop()
+
+    for service in services:
+        print(f"{service.name}: {service.status()[0]}")
+
+
+USAGE = """\
+usage: tropopoint start dev|prod
+
+Starts the Tropopoint backend and frontend side by side. "prod" builds the frontend and
+runs optimized servers (no reload), which is much faster on older hardware."""
+
+
+def main(argv):
+    if len(argv) == 2 and argv[0] == "start" and argv[1] in ("dev", "prod"):
+        start_dev(prod=argv[1] == "prod")
+        return 0
+    print(USAGE, file=sys.stderr if argv != ["--help"] else sys.stdout)
+    return 0 if argv == ["--help"] else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

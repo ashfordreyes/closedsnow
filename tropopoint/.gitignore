@@ -1,0 +1,18 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+.vercel
+.env*
+
+# Desktop build output
+frontend/out/
+frontend/.sidecar-build/
+frontend/tsconfig.tsbuildinfo
+backend/build/
+backend/*.egg-info/

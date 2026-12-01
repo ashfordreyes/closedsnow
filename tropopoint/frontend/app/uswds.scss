@@ -1,0 +1,44 @@
+// USWDS entry point — see DESIGN.md §1/§2. Only the packages the app renders are
+// forwarded (performance budget: no full `uswds` bundle, no webfonts, no USWDS JS).
+// Settings describe the dark theme; component colors the settings cannot reach are
+// finished in globals.css against the same USWDS system colors.
+@use "uswds-core" with (
+  $theme-show-notifications: false,
+  $theme-show-compile-warnings: false,
+  $theme-image-path: "/uswds/img",
+  // System fonts only: no @font-face is emitted and nothing is downloaded.
+  $theme-font-type-sans: "system",
+  $theme-font-type-mono: false,
+  $theme-font-type-serif: false,
+  $theme-font-role-heading: "sans",
+  $theme-font-role-code: "sans",
+  // Dark theme. USWDS derives reverse (light-on-dark) checkbox/radio/link colors from the
+  // body background.
+  $theme-body-background-color: "gray-90",
+  $theme-text-color: "gray-cool-5",
+  $theme-link-color: "blue-30v",
+  $theme-link-visited-color: "blue-30v",
+  $theme-link-hover-color: "blue-20v",
+  $theme-color-primary: "blue-50v",
+  $theme-color-primary-dark: "blue-60v",
+  $theme-color-primary-darker: "blue-70v",
+  $theme-input-background-color: "gray-90",
+  $theme-accordion-button-background-color: "gray-cool-80",
+  $theme-accordion-border-color: "gray-cool-70",
+  $theme-button-border-radius: "md",
+);
+
+@forward "usa-button";
+@forward "usa-button-group";
+@forward "usa-checkbox";
+@forward "usa-radio";
+@forward "usa-select";
+@forward "usa-input";
+@forward "usa-range";
+@forward "usa-label";
+@forward "usa-legend";
+@forward "usa-fieldset";
+@forward "usa-accordion";
+@forward "usa-alert";
+@forward "usa-tag";
+@forward "usa-skipnav";
