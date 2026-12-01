@@ -1,0 +1,7 @@
+# ADR-0017: Discard the first website draft and restart from the home page
+- Date: 2026-12-01
+- Status: accepted
+- Context: The first draft in `web/` (React, Tailwind, USWDS style, resort template, pay-what-you-want support page, keyed API; ADR-0012, ADR-0013) was built before the user had settled the product. The user's own home page sketch (`manualsnow/home.html`) says: "ClosedSnow provides free forecasts and conditions reports for select ski areas and an open paid API", tagline "Hyperlocal Ski Area Forecasts & Conditions Reports". That differs from ADR-0012 (everything free, API free with a key, pay-what-you-want support). The user asked to remove everything built and start fresh, using opensnow.com as a content reference.
+- Decision: Delete `web/` and `docs/web-design.md`. ADR-0012 and ADR-0013 are superseded: the payment model, API pricing, visual style and frontend stack are all open again and get decided as the home page content is settled. `manualsnow/` holds the user's hand-written pages and is the source of truth for site content.
+- Alternatives: Keep the draft and edit it (user asked for a clean start). Keep only the stack (the stack was chosen for the old page set).
+- Consequences: No website code exists until the user approves a stack. The stage 7 output contract and the `ADR-0014` mention of `web/src/lib/snowmaking.ts` now point at deleted code; the git history (commit e6daf10) still has it.
