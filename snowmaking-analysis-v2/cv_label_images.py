@@ -417,6 +417,10 @@ class ImageLabelerGUI:
         # Season context for the current image
         # Set once per image (or batch); persists across ROI labeling within the image
         self.current_season: Optional[str] = None
+        # Sticky season: chosen once by the annotator, then stamped onto every
+        # image reached afterwards that has no season yet, until changed/cleared.
+        self.sticky_season: Optional[str] = None
+        self.sticky_background_color: Optional[str] = None
         self.current_background_color: Optional[str] = None
 
         # Load existing data
@@ -615,7 +619,7 @@ class ImageLabelerGUI:
         # Season context frame — annotators set this once per image (or batch)
         season_frame = tk.LabelFrame(
             self.root,
-            text="Season Context  (set once per image — helps background model)",
+            text="Season Context  (pick once — carries to following images until changed)",
             font=("Arial", 10, "bold"), pady=4
         )
         season_frame.pack(fill=tk.X, padx=10, pady=(5, 0))
@@ -640,6 +644,12 @@ class ImageLabelerGUI:
         tk.Button(
             season_inner, text="Clear", command=self._clear_season,
             font=("Arial", 9), width=6
+        ).pack(side=tk.LEFT, padx=5)
+
+        self.carry_season_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            season_inner, text="Carry to next images",
+            variable=self.carry_season_var, font=("Arial", 10)
         ).pack(side=tk.LEFT, padx=5)
 
         tk.Label(season_inner, text="  BG hint:", font=("Arial", 10)).pack(side=tk.LEFT, padx=3)
@@ -1011,6 +1021,7 @@ class ImageLabelerGUI:
     def _on_season_changed(self):
         """Called when a season radio button is selected."""
         self.current_season = self.season_var.get() or None
+        self.sticky_season = self.current_season
         self._apply_season_to_current_image()
         self._update_season_status()
 
@@ -1018,12 +1029,15 @@ class ImageLabelerGUI:
         """Clear season selection for the current image."""
         self.season_var.set("")
         self.current_season = None
+        self.sticky_season = None
+        self.sticky_background_color = None
         self._apply_season_to_current_image()
         self._update_season_status()
 
     def _on_bg_color_set(self):
         """Called when the user clicks Set for the background colour hint."""
         self.current_background_color = self.bg_color_var.get().strip() or None
+        self.sticky_background_color = self.current_background_color
         self._apply_season_to_current_image()
         self._update_season_status()
 
@@ -1063,6 +1077,13 @@ class ImageLabelerGUI:
             bg_color = image_labels.background_color or ""
             self.current_background_color = bg_color or None
             self.bg_color_var.set(bg_color)
+        elif self.carry_season_var.get() and self.sticky_season:
+            # No season recorded yet: inherit the sticky one and persist it.
+            self.current_season = self.sticky_season
+            self.current_background_color = self.sticky_background_color
+            self.season_var.set(self.sticky_season)
+            self.bg_color_var.set(self.sticky_background_color or "")
+            self._apply_season_to_current_image()
         else:
             self.current_season = None
             self.current_background_color = None
