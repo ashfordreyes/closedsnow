@@ -1,11 +1,11 @@
 # NEXRAD Level II Radar
 
-Tropopoint is a desktop app (Tauri). `frontend/` is the Next.js map, exported as static files;
-`backend/` is the FastAPI/xradar service, frozen into a sidecar the app starts on a private
-loopback port. There are no accounts, no hosted service and no sign-in; display preferences
-persist in the webview's localStorage. To build an installer, see [DESKTOP.md](DESKTOP.md).
+`frontend/` is the Vercel Next.js map. `backend/` is the FastAPI/xradar Cloud Run service.
 
-## Development in a browser
+The app runs local-only: there are no accounts or sign-in, and display preferences
+persist in the browser's localStorage.
+
+## Local development
 
 ### Quick start
 
@@ -34,21 +34,24 @@ precedence over the development defaults.
 
 ### Manual
 
-Run these in two terminals. The backend caches under the system temp directory.
+Run these in two terminals. The backend uses `/tmp/radar-cache` instead of Cloud Storage. Both processes use the same development-only proxy secret.
 
 ```bash
 cd backend
 python -m venv .venv
 . .venv/bin/activate
 python -m pip install -e .
-RADAR_ALLOWED_ORIGIN=http://localhost:3000 uvicorn app.main:app --reload
+RADAR_ALLOWED_ORIGIN=http://localhost:3000 RADAR_API_SECRET=local-dev uvicorn app.main:app --reload
 ```
 
 ```bash
 cd frontend
 npm install
-npm run dev
+RADAR_API_URL=http://localhost:8000 RADAR_API_SECRET=local-dev npm run dev
 ```
 
-Open `http://localhost:3000`. The page calls the backend directly at `http://127.0.0.1:8000`.
-The FastAPI docs are at `http://127.0.0.1:8000/docs`.
+Open `http://localhost:3000`. The FastAPI docs are at `http://localhost:8000/docs`.
+
+## Deployment
+
+For a private, single-developer Google Cloud and Vercel setup, follow the copy/paste guide in [DEPLOYMENT.md](DEPLOYMENT.md). It uses a protected Vercel preview and a server-only proxy secret so the Cloud Run API cannot be called directly without authorization.

@@ -187,11 +187,17 @@ def start_dev(prod=False):
     backend_env = build_env(
         {
             "RADAR_ALLOWED_ORIGIN": "http://localhost:3000",
+            "RADAR_API_SECRET": "local-dev",
         },
         BACKEND / ".env",
     )
-    # The page calls the backend directly at http://127.0.0.1:8000 (lib/api.ts).
-    frontend_env = build_env({}, FRONTEND / ".env.local")
+    frontend_env = build_env(
+        {
+            "RADAR_API_URL": "http://localhost:8000",
+            "RADAR_API_SECRET": "local-dev",
+        },
+        FRONTEND / ".env.local",
+    )
 
     services = [
         Service(
@@ -203,8 +209,7 @@ def start_dev(prod=False):
         ),
         Service(
             "frontend",
-            # The production build is a static export, so any file server will do.
-            [sys.executable, "-m", "http.server", "3000", "--directory", "out"] if prod else ["npm", "run", "dev"],
+            ["npm", "start"] if prod else ["npm", "run", "dev"],
             FRONTEND,
             frontend_env,
             "http://localhost:3000",

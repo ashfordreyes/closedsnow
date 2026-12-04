@@ -1,18 +1,6 @@
 import { formatDistance, type UnitSystem } from "./units";
 
-declare global {
-  interface Window {
-    /** Origin of the bundled backend, injected by the desktop shell before any page script runs. */
-    __TROPOPOINT_API__?: string;
-  }
-}
-
-/** Where `uvicorn` listens when the frontend runs under `next dev` without the shell. */
-const DEV_API = "http://127.0.0.1:8000";
-
-/** The bundled backend. The shell picks a free loopback port at launch and injects it, so
- *  this is fixed for the life of the page and every request builder can import it. */
-export const api = (typeof window !== "undefined" && window.__TROPOPOINT_API__) || DEV_API;
+export const api = "/api/radar";
 
 export type Station = { id: string; name: string; latitude: number; longitude: number };
 export type Sweep = { id: string; elevation_deg: number; products: string[]; mode: string; range_max_m: number };

@@ -8,7 +8,14 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // The radar backend (tropopoint/backend, FastAPI) listens on 127.0.0.1:8000 by default.
 const radarBackend = process.env.RADAR_BACKEND ?? "http://127.0.0.1:8000";
-const radarProxy = { "/v1": { target: radarBackend, changeOrigin: true } };
+const radarApiSecret = process.env.RADAR_API_SECRET ?? "local-dev";
+const radarProxy = {
+  "/v1": {
+    target: radarBackend,
+    changeOrigin: true,
+    headers: { "x-radar-api-secret": radarApiSecret },
+  },
+};
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],

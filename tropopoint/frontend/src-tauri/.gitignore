@@ -1,5 +1,0 @@
-/target/
-/gen/
-# Built by scripts/build-sidecar.mjs; the file name carries the target triple.
-/binaries/*
-!/binaries/.gitkeep

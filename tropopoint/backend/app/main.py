@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import math
 import os
+import secrets
 import threading
 import time
 
 from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.trustedhost import TrustedHostMiddleware
+from fastapi.requests import Request
+from fastapi.responses import JSONResponse
 
 from .alerts import ALERTS_TTL_S, AlertsService, AlertsUnavailable
 from .cache import Cache
@@ -31,16 +33,8 @@ from .overlays import (
 from .stations import STATIONS
 
 app = FastAPI(title="NEXRAD Level II Radar API")
-
-
-# The desktop shell's webview is the only intended client. Its origin is tauri://localhost on
-# macOS and Linux and http://tauri.localhost on Windows; localhost:3000 is `next dev`.
-DEFAULT_ORIGINS = "tauri://localhost,http://tauri.localhost,https://tauri.localhost,http://localhost:3000"
-allowed_origins = [origin.strip() for origin in os.getenv("RADAR_ALLOWED_ORIGIN", DEFAULT_ORIGINS).split(",") if origin.strip()]
-app.add_middleware(CORSMiddleware, allow_origins=allowed_origins, allow_methods=["GET"], allow_headers=[])
-# Answer only to loopback Host headers, so a hostile web page cannot reach this service
-# through DNS rebinding. Callers are expected to bind 127.0.0.1 (see app/desktop.py).
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1"])
+allowed_origin = os.getenv("RADAR_ALLOWED_ORIGIN", "http://localhost:3000")
+app.add_middleware(CORSMiddleware, allow_origins=[allowed_origin], allow_methods=["GET"], allow_headers=[])
 radar = RadarService(Cache())
 composite = CompositeService(radar.cache)
 goes = GoesService(radar.cache)
@@ -55,10 +49,30 @@ _status_snapshot: tuple[float, dict[str, object]] | None = None
 _status_lock = threading.Lock()
 
 
+def radar_api_secret() -> str:
+    """Return the deployment secret, allowing only the explicit local-dev value locally."""
+    secret = os.getenv("RADAR_API_SECRET")
+    if secret == "local-dev" and not os.getenv("K_SERVICE"):
+        return secret
+    if not secret or len(secret.encode()) < 32:
+        raise RuntimeError("RADAR_API_SECRET must be at least 32 bytes (use local-dev only for local development)")
+    return secret
+
+
 @app.on_event("startup")
-async def start_background_work() -> None:
+async def validate_configuration() -> None:
+    radar_api_secret()
     if os.getenv("TROPOPOINT_GOES_PREFETCH", "1") != "0":
         goes.start_prefetch()
+
+
+@app.middleware("http")
+async def require_api_secret(request: Request, call_next):
+    """Keep deployed endpoints behind the Vercel server-side proxy."""
+    expected = radar_api_secret()
+    if not secrets.compare_digest(request.headers.get("x-radar-api-secret", ""), expected):
+        return JSONResponse(status_code=401, content={"detail": "Backend rejected the request: API secret mismatch."})
+    return await call_next(request)
 
 
 @app.get("/healthz")
@@ -90,7 +104,7 @@ def service_status() -> dict[str, object]:
         }
         result: dict[str, object] = {
             "status": "ok" if all(value is True for value in services.values()) else "degraded",
-            "cache_label": "Radar cache (local disk)",
+            "cache_label": "Radar cache (Cloud Storage)" if radar.cache.bucket else "Radar cache (local disk)",
             "services": services,
         }
         _status_snapshot = (time.monotonic(), result)

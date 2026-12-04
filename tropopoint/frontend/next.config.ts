@@ -1,12 +1,11 @@
 import type { NextConfig } from "next";
 
-// The desktop shell serves this app as static files from inside the installer, so there is
-// no Next.js server: no route handlers, no middleware, no custom headers. The Content
-// Security Policy therefore lives in src-tauri/tauri.conf.json, not here.
+// React's development build uses eval() for debugging features such as reconstructing
+// server-side stacks in the browser; the production build never does.
+const isDev = process.env.NODE_ENV === "development";
+
 const nextConfig: NextConfig = {
-  output: "export",
-  // `/3d/index.html` rather than `/3d.html`, which the app protocol resolves without guesswork.
-  trailingSlash: true,
+  poweredByHeader: false,
   // The dev-only route badge sits in the bottom-left corner, on top of the basemap picker
   // (DESIGN.md §4 rule 4).
   devIndicators: false,
@@ -15,6 +14,18 @@ const nextConfig: NextConfig = {
   // USWDS packages import each other by bare name (`uswds-core`), so Sass needs their
   // parent directory on its load path.
   sassOptions: { loadPaths: ["node_modules/@uswds/uswds/packages"] },
+  async headers() {
+    return [{
+      source: "/(.*)",
+      headers: [
+        { key: "Content-Security-Policy", value: `default-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'; img-src 'self' data: blob: https:; connect-src 'self' https:; script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:` },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+      ],
+    }];
+  },
 };
 
 export default nextConfig;

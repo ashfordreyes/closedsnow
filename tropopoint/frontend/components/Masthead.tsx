@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import SettingsDialog from "./SettingsDialog";
-import { api } from "../lib/api";
 import { formatAge, freshness, useDataAges, type Freshness } from "../lib/data-age";
 import { useSelection, withSelection } from "../lib/selection";
 
@@ -87,7 +86,7 @@ export default function Masthead({ active, onRefresh }: {
     async function checkServices() {
       let next: Probe;
       try {
-        const response = await fetch(`${api}/v1/status`, { cache: "no-store" });
+        const response = await fetch("/api/radar/v1/status", { cache: "no-store" });
         next = response.ok ? { kind: "reported", status: await response.json() as ServiceStatus }
           : { kind: "unreachable" };
       } catch {

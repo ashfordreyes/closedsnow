@@ -65,24 +65,23 @@ export default function PrivacyPage() {
 
         <h2>Who we share data with</h2>
         <p>
-          We don&rsquo;t sell or rent your information. Tropopoint is a desktop
-          application that runs its radar processing on your own computer, so the
-          only other parties involved are the map tile providers listed above and
-          the public weather data sources, which receive requests directly from
-          your computer.
+          We don&rsquo;t sell or rent your information. The only parties involved in
+          operating the service are the infrastructure and processors named above:
+          Google Cloud (Cloud Storage for a server-side radar tile cache containing no
+          personal data), and the map tile providers listed above, which receive
+          requests directly from your browser.
         </p>
 
         <h2>Data retention</h2>
         <p>
-          Tropopoint retains nothing about you: there are no account records and no
-          server-side record of your use of the app. Downloaded radar imagery is cached
-          in your operating system&rsquo;s per-user cache folder and can be deleted at any time.
+          Tropopoint retains nothing about you: there are no account records, no session
+          cookies, and no server-side record of your use of the service.
         </p>
 
         <h2>Your choices</h2>
         <p>
-          Uninstalling the app and deleting its cache folder removes the only data
-          Tropopoint keeps. To ask any question about this policy, contact us at{" "}
+          Clearing your browser&rsquo;s local storage for this site removes the only
+          data Tropopoint keeps. To ask any question about this policy, contact us at{" "}
           <a href="mailto:you@example.com">you@example.com</a>.
         </p>
 

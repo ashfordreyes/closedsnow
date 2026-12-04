@@ -1,9 +1,8 @@
 # FirnDB
 
-Desktop radar app (Tauri, `frontend/src-tauri/`; see `DESKTOP.md`): a FastAPI backend
-(`backend/`) that renders NEXRAD Level II volumes into map tiles and runs as a sidecar,
-and a statically exported Next.js frontend (`frontend/`) that presents them on a MapLibre
-map. There is no server-side Next.js code (no route handlers, middleware or headers).
+Independent radar service: a FastAPI backend (`backend/`) that renders NEXRAD Level II
+volumes into map tiles, and a Next.js frontend (`frontend/`) that presents them on a
+MapLibre map.
 
 ## Design
 

@@ -7,6 +7,7 @@ def test_get_returns_none_for_a_missing_key(monkeypatch, tmp_path) -> None:
     Every caller treats `None` as "not cached yet" and rebuilds; an escaping
     FileNotFoundError would turn a cold cache into a 500.
     """
+    monkeypatch.delenv("RADAR_CACHE_BUCKET", raising=False)
     monkeypatch.setenv("RADAR_LOCAL_CACHE", str(tmp_path))
     cache = Cache()
 

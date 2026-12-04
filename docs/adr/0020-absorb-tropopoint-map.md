@@ -1,6 +1,6 @@
 # ADR-0020: Absorb tropopoint (radar map app) into the monorepo as tropopoint/
 - Date: 2026-12-01
-- Status: proposed
+- Status: superseded by ADR-0022
 - Context: The user wants the map functionality from ashfordreyes/tropopoint (Tauri desktop app: Next.js + MapLibre frontend, FastAPI/xradar backend rendering NEXRAD Level II and GOES data into map tiles, alerts, 3D and cross-section views) available in closedsnow. They asked for the repo to be copied into the monorepo first so the integration can be planned against the real code. Like ADR-0009 (snowmaking-analysis-v2), the repo is brought in as a self-contained component directory.
 - Decision: Copy the repo's files (no git history) into `tropopoint/` at the monorepo root, unchanged. Left out as tool-specific config that should not leak into this repo: `.git`, `.claude/`, `.cursor/`, `.codegraph/`, `.mcp.json`. Its own `.gitignore`, docs (README, DESIGN.md, DESKTOP.md, PLAN.txt) and nested CLAUDE.md files are kept. Nothing is wired into `web/` yet; the integration approach (reuse the MapLibre components in the Vite `web/` app, or serve its tiles via an API) is a separate decision.
 - Alternatives: git submodule or subtree (keeps history and upstream sync, but the user asked for a copy and the history is a single commit); rewrite the map from scratch in `web/` (loses working radar rendering).
