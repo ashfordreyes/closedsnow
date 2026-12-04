@@ -1,6 +1,6 @@
 # ADR-0023: Open WebUI as the chat front end
 - Date: 2026-12-04
-- Status: accepted
+- Status: superseded by ADR-0031
 - Context: The chat guide (agentic RAG over Parquet history, forecasts and webcam checks) needs a chat UI with conversation context, history and tool use. Writing that UI and its context management and caching by hand is a lot of custom code. ADR-0004 noted Open WebUI is a Svelte application, not a React component library, so it cannot be embedded in the Vite `web/` app. The Miro board already showed this design under a wrong ADR number (0021, which is the radar port).
 - Decision: Use Open WebUI as the chat front end, at least initially. It talks to an OpenAI-compatible endpoint in `api/` (the "ClosedSnow Guide" model). The agent loop, the tool server (MCP, Streamable HTTP) and the check that every number comes from a tool result stay in `api/`. Open WebUI runs as its own service next to `web/` and keeps its branding. Sign-in is decided in ADR-0024.
 - Alternatives: A custom React chat page in `web/` (full control and branding, but we would write context, history and streaming ourselves); a hosted chat widget (adds a vendor and sends skier data out).

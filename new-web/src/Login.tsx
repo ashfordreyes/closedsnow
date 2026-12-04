@@ -77,7 +77,7 @@ export default function Login() {
           <div className="mt-8 text-center">
             <p className="text-slate-600">Signed in as</p>
             <p className="font-semibold break-all">{user.email}</p>
-            <a href="/" className="mt-6 block rounded-md bg-glacier px-4 py-2.5 font-semibold text-white hover:bg-glacier-dark">
+            <a href="/chat" className="mt-6 block rounded-md bg-glacier px-4 py-2.5 font-semibold text-white hover:bg-glacier-dark">
               Continue
             </a>
             <button onClick={() => signOut(auth)} className="mt-3 text-sm text-glacier hover:underline">
