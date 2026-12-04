@@ -11,3 +11,9 @@ that we can use the video for a training dataset to improve the site and in retu
 users can submit their own data to improve the dataset for everyon
 since I will write my own knowledge into a parquet database, we can add a way for users to provide their own notes
 and then we can add those to the parquet database and more easily expand the map to other mountains
+
+save users chats and add a chat history sidebar and search
+the first chat page is one conversation held in memory, so a reload loses it. later we could save each signed-in user's chats
+in Google Firebase (Firebase Storage was the first thought; Firestore may suit message records better, compare them)
+and then add a list of old chats and a search box. needs security rules so a user can only read their own chats,
+and a decision on how long chats are kept and whether they can feed the training dataset (see the video upload idea)
