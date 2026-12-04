@@ -47,39 +47,51 @@ function isConversation(value: unknown): value is Conversation {
     value.messages.every(isStoredMessage);
 }
 
-export function loadConversations(uid: string, storage?: ChatStorage): Conversation[] {
-  const key = storageKey(uid);
-  try {
-    const target = storage ?? window.localStorage;
-    const raw = target.getItem(key);
-    if (raw === null) return [];
+function readConversations(key: string, storage: ChatStorage): Conversation[] {
+  const raw = storage.getItem(key);
+  if (raw === null) return [];
 
-    try {
-      const parsed: unknown = JSON.parse(raw);
-      if (!Array.isArray(parsed) || !parsed.every(isConversation)) throw new Error("Invalid chat history");
-      return newestConversations(parsed);
-    } catch {
-      // Keep the original in place if the browser cannot back it up.
-      target.setItem(`${key}.corrupt`, raw);
-      target.removeItem(key);
-    }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every(isConversation)) return parsed;
   } catch {
-    // Storage can be disabled or unavailable.
+    // A failed parse follows the same recovery path as invalid data.
   }
+
+  storage.setItem(`${key}.corrupt`, raw);
+  storage.removeItem(key);
   return [];
+}
+
+export function loadConversations(uid: string, storage?: ChatStorage): Conversation[] {
+  try {
+    return newestConversations(readConversations(storageKey(uid), storage ?? window.localStorage));
+  } catch {
+    // A browser may disable storage or lack space to make a corruption backup.
+    return [];
+  }
 }
 
 export function saveConversations(uid: string, items: readonly Conversation[], storage?: ChatStorage) {
   const key = storageKey(uid);
   const conversations = newestConversations(items);
+  let target: ChatStorage;
   try {
-    (storage ?? window.localStorage).setItem(key, JSON.stringify(conversations));
+    target = storage ?? window.localStorage;
+    // A later write must also preserve the original if loading could not back it up.
+    readConversations(key, target);
+  } catch {
+    return { conversations, persisted: false };
+  }
+
+  try {
+    target.setItem(key, JSON.stringify(conversations));
     return { conversations, persisted: true };
   } catch (error) {
     if (error instanceof Error && error.name === "QuotaExceededError" && conversations.length > 1) {
       const trimmed = conversations.slice(0, -1);
       try {
-        (storage ?? window.localStorage).setItem(key, JSON.stringify(trimmed));
+        target.setItem(key, JSON.stringify(trimmed));
         return { conversations: trimmed, persisted: true };
       } catch {
         // Retain all conversations in memory when the fallback cannot be saved.

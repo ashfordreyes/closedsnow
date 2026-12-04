@@ -25,12 +25,13 @@ function errorForDisplay(error: unknown): NonNullable<StoredMessage["error"]> {
 }
 
 function titleFor(prompt: string) {
-  const chars = Array.from(prompt.replace(/\s+/g, " "));
+  const chars = Array.from(prompt.trim().replace(/\s+/g, " "));
   return chars.length > 40 ? `${chars.slice(0, 39).join("")}…` : chars.join("");
 }
 
 export function useChat(user: ChatUser) {
   const draftKey = `${storageKey(user.uid)}.draft`;
+  const selectionKey = `${storageKey(user.uid)}.selected`;
   const [draft, setDraft] = useState(() => {
     try {
       return (sessionStorage.getItem(draftKey) ?? "").slice(0, PROMPT_LIMIT);
@@ -39,7 +40,16 @@ export function useChat(user: ChatUser) {
     }
   });
   const [conversations, setConversations] = useState(() => loadConversations(user.uid));
-  const [selectedId, setSelectedId] = useState<string | null>(() => conversations[0]?.id ?? null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(selectionKey);
+      if (saved === "") return null;
+      if (saved && conversations.some((conversation) => conversation.id === saved)) return saved;
+    } catch {
+      // The newest conversation is still available when session storage is disabled.
+    }
+    return conversations[0]?.id ?? null;
+  });
   const [pending, setPending] = useState<PendingReply | null>(null);
   const [storageNotice, setStorageNotice] = useState(false);
   const current = useRef(conversations);
@@ -47,10 +57,19 @@ export function useChat(user: ChatUser) {
   const request = useRef<AbortController | null>(null);
   const finishRequest = useRef<(() => void) | null>(null);
 
-  useEffect(() => () => {
-    const active = request.current;
-    request.current = null;
-    active?.abort();
+  useEffect(() => {
+    function finishOnNavigation() {
+      request.current?.abort();
+      finishRequest.current?.();
+    }
+
+    window.addEventListener("pagehide", finishOnNavigation);
+    return () => {
+      window.removeEventListener("pagehide", finishOnNavigation);
+      const active = request.current;
+      request.current = null;
+      active?.abort();
+    };
   }, []);
 
   function save(next: Conversation[]) {
@@ -63,13 +82,19 @@ export function useChat(user: ChatUser) {
   function select(id: string | null) {
     selected.current = id;
     setSelectedId(id);
+    try {
+      sessionStorage.setItem(selectionKey, id ?? "");
+    } catch {
+      // The current selection is still available in memory.
+    }
   }
 
-  function updateDraft(value: string, preserve = false) {
-    setDraft(value.slice(0, PROMPT_LIMIT));
+  function updateDraft(value: string, preserve?: boolean) {
+    const trimmed = value.slice(0, PROMPT_LIMIT);
+    setDraft(trimmed);
     try {
-      if (preserve) sessionStorage.setItem(draftKey, value);
-      else sessionStorage.removeItem(draftKey);
+      if (!trimmed || preserve === false) sessionStorage.removeItem(draftKey);
+      else if (preserve || sessionStorage.getItem(draftKey) !== null) sessionStorage.setItem(draftKey, trimmed);
     } catch {
       // The draft is still available in the composer.
     }
@@ -113,6 +138,7 @@ export function useChat(user: ChatUser) {
     try {
       const token = await user.getIdToken();
       for await (const delta of streamChat(history, token, controller.signal)) {
+        if (request.current !== controller) return;
         content += delta;
         setPending({ conversationId: id, index, content });
       }
@@ -129,8 +155,8 @@ export function useChat(user: ChatUser) {
   }
 
   function send(prompt = draft) {
-    const content = prompt.trim();
-    if (!content || request.current) return;
+    const content = prompt.slice(0, PROMPT_LIMIT);
+    if (!content.trim() || request.current) return;
     const now = Date.now();
     const previous = current.current.find((item) => item.id === selected.current);
     const last = previous?.messages.at(-1);

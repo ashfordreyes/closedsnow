@@ -192,7 +192,7 @@ function ChatWorkspace({ user }: { user: User }) {
 
   function liveReply() {
     return (
-      <div aria-hidden="true" className="mr-auto max-w-full space-y-2 leading-relaxed">
+      <div inert aria-hidden="true" className="mr-auto max-w-full space-y-2 leading-relaxed">
         {chat.pending?.content && <Markdown content={chat.pending.content} />}
         <Typing />
       </div>
@@ -280,7 +280,15 @@ function ChatWorkspace({ user }: { user: User }) {
                 {messages.map((message, index) => chat.pending?.index === index ? (
                   <div key={index}>{liveReply()}</div>
                 ) : (
-                  <Message key={index} message={message} retry={() => chat.retry(index)} busy={chat.busy} />
+                  <Message
+                    key={index}
+                    message={message}
+                    retry={() => {
+                      returnFocus.current = true;
+                      chat.retry(index);
+                    }}
+                    busy={chat.busy}
+                  />
                 ))}
                 {chat.pending?.index === messages.length && liveReply()}
               </section>
