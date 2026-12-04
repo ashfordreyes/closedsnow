@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 from collections import deque
+from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit, urlunsplit
@@ -40,6 +41,8 @@ RESET = "\x1b[0m"
 DIM = "\x1b[2m"
 ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 secrets = set()
+stopping = threading.Event()
+launching = False
 
 
 def redact(text):
@@ -56,32 +59,58 @@ class Service:
         self.env = env
         self.url = url
         self.process = None
+        self.reader = None
+        self.pending = deque(maxlen=BUFFER_LINES)
         self.lines = deque(maxlen=BUFFER_LINES)
         self.lock = threading.Lock()
         self.dirty = True
 
     def start(self):
-        self.process = subprocess.Popen(
-            self.command,
-            cwd=self.cwd,
-            env=self.env,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            bufsize=1,
-            start_new_session=True,
-        )
-        threading.Thread(target=self._read, daemon=True).start()
+        global launching
+        if self.command is None:
+            return
+        launching = True
+        try:
+            self.process = subprocess.Popen(
+                self.command,
+                cwd=self.cwd,
+                env=self.env,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                errors="replace",
+                bufsize=1,
+                start_new_session=True,
+            )
+            self.reader = threading.Thread(target=self._read, daemon=True)
+            self.reader.start()
+        finally:
+            launching = False
+        if stopping.is_set():
+            raise Interrupted()
 
-    def _read(self):
-        for line in self.process.stdout:
-            with self.lock:
-                self.lines.append(redact(ANSI.sub("", line.rstrip("\n"))))
-                self.dirty = True
+    def note(self, line):
+        line = redact(ANSI.sub("", line))
         with self.lock:
+            self.lines.append(line)
+            self.pending.append(line)
             self.dirty = True
 
+    def _read(self):
+        with self.process.stdout as output:
+            for line in output:
+                self.note(line.rstrip("\n"))
+
+    def flush(self, prefixed=False):
+        with self.lock:
+            pending = list(self.pending)
+            self.pending.clear()
+        for line in pending:
+            print(f"[{self.name}] {line}" if prefixed else line, flush=True)
+
     def status(self):
+        if self.command is None:
+            return "external", None
         if self.process is None:
             return "pending", None
         code = self.process.poll()
@@ -95,20 +124,28 @@ class Service:
             return list(self.lines)[-count:]
 
     def stop(self):
-        if self.process is None or self.process.poll() is not None:
+        if self.process is None:
             return
+        group = self.process.pid
         try:
-            os.killpg(self.process.pid, signal.SIGTERM)
+            os.killpg(group, signal.SIGTERM)
         except ProcessLookupError:
-            return
-        try:
-            self.process.wait(timeout=TERM_GRACE)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(self.process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
             self.process.wait()
+            return
+
+        deadline = time.monotonic() + TERM_GRACE
+        while time.monotonic() < deadline:
+            self.process.poll()
+            try:
+                os.killpg(group, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(FRAME_INTERVAL)
+        try:
+            os.killpg(group, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        self.process.wait()
 
 
 def parse_dotenv(path):
@@ -436,6 +473,7 @@ def run_child(name, command, cwd, env):
 
 
 def start(args, env):
+    redraw = threading.Event()
     prod = args.mode == "prod"
     web_port = 4173 if prod else 5173
     external = env.get("CHAT_BACKEND")
@@ -446,6 +484,7 @@ def start(args, env):
     backend["RADAR_API_SECRET"] = env["RADAR_API_SECRET"]
     env["RADAR_BACKEND"] = env.get("RADAR_BACKEND") or RADAR_URL
     env["CHAT_BACKEND"] = external or GUIDE_URL
+    signal.signal(signal.SIGWINCH, lambda *_: redraw.set())
     if prod and run_child("web build", ["npm", "run", "build"], FRONTEND, env):
         raise ValueError("Web build failed.")
     radar = [] if args.no_radar else [radar_service(RADAR_PORT, backend, reload=not prod)]
@@ -473,7 +512,8 @@ def start(args, env):
         while True:
             states = [svc.status()[0] for svc in services]
             if tty:
-                if previous != states or any(svc.dirty for svc in services):
+                if redraw.is_set() or previous != states or any(svc.dirty for svc in services):
+                    redraw.clear()
                     render(services, sys.stdout)
             else:
                 for svc in services:
@@ -580,7 +620,7 @@ def check(env):
     def run(name, callback):
         try:
             callback()
-        except (ValueError, OSError, KeyError, TypeError, IndexError) as exc:
+        except (ValueError, OSError, HTTPException, KeyError, TypeError, IndexError) as exc:
             report(name, "FAIL", redact(str(exc)))
         else:
             report(name, "PASS")
@@ -626,12 +666,11 @@ class Interrupted(BaseException):
 
 
 def install_signal_handlers():
-    stopping = threading.Event()
-
     def stop(*_):
         if not stopping.is_set():
             stopping.set()
-            raise Interrupted()
+            if not launching:
+                raise Interrupted()
 
     for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
         signal.signal(sig, stop)
@@ -669,7 +708,7 @@ def main(argv=None):
         return check(env)
     except Interrupted:
         return 130
-    except (ValueError, OSError) as exc:
+    except (ValueError, OSError, HTTPException) as exc:
         print(redact(str(exc)), file=sys.stderr)
         return 1
 
