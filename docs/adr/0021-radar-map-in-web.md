@@ -1,6 +1,6 @@
 # ADR-0021: Radar map ported into web/ as a separate /radar/ page
 - Date: 2026-12-01
-- Status: proposed
+- Status: superseded by ADR-0034
 - Context: The user asked to port the map from tropopoint (ADR-0020) into `web/`. Tropopoint's frontend is Next.js with USWDS styling and a dark design-token stylesheet; `web/` is Vite with Tailwind. The radar data comes from the tropopoint FastAPI backend under `/v1`.
 - Decision: Port the plan-view map (RadarMap, its controls, legends, masthead and libs) to `web/src/radar/`. Serve it as a second Vite HTML entry, `web/radar/index.html` (URL `/radar/`), so its USWDS and globals.css styles never share a page with the Tailwind home page. Replaced Next-only pieces: `next/link` with `<a>`, `process.env.NEXT_PUBLIC_MAP_STYLE` with `import.meta.env.VITE_MAP_STYLE`, and the injected desktop API origin with `VITE_RADAR_API`, defaulting to the page's own origin. The Vite dev and preview servers proxy `/v1` to `RADAR_BACKEND` (default `http://127.0.0.1:8000`), so no backend CORS change is needed. MapLibre's standalone worker file is registered explicitly (`setWorkerUrl`) because Vite cannot bundle its inline worker. Added dependencies: `maplibre-gl`, `@uswds/uswds`, `sass`, `@types/node`, `@types/geojson`. The masthead was rebranded to ClosedSnow and the footer links to missing pages were dropped.
 - Alternatives: Restyle the map in Tailwind (large rewrite of 1,100 lines of CSS, loses the DESIGN.md rules); embed the Next app in an iframe (two builds, no shared selection state).

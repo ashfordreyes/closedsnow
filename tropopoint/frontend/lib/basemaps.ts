@@ -4,7 +4,12 @@ export const ESRI_IMAGERY_TILES = "https://services.arcgisonline.com/ArcGIS/rest
 export const ESRI_ROADS_TILES = "https://services.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}";
 export const ESRI_DARK_GRAY_TILES = "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}";
 export const ESRI_DARK_GRAY_REF_TILES = "https://services.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}";
-export function modisDate() { const day = new Date(); day.setUTCDate(day.getUTCDate() - 1); return day.toISOString().slice(0, 10); }
+export const VIIRS_LAYER = "VIIRS_NOAA20_CorrectedReflectance_TrueColor";
+/** Yesterday (UTC): GIBS lists today's daily composite before its tiles are complete. Verified
+ *  against the GIBS WMTS capabilities: layer id, `GoogleMapsCompatible_Level9`, JPEG, daily.
+ *  Replaces MODIS Terra, which stopped new observations on 2026-12-01. */
+export function viirsDate() { const day = new Date(); day.setUTCDate(day.getUTCDate() - 1); return day.toISOString().slice(0, 10); }
+export const viirsTiles = () => `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/${VIIRS_LAYER}/default/${viirsDate()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`;
 
 /** The default ("standard") basemap: Esri World Dark Gray Canvas plus its reference labels
  *  (DESIGN.md §2). A dark, low-detail ground keeps the radar ramp and the dark chrome

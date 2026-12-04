@@ -8,7 +8,7 @@ type BasemapPickerProps = { value: Basemap; onChange: (next: Basemap) => void };
 
 export const BASEMAP_LABELS: Record<Basemap, string> = {
   standard: "Esri dark gray canvas",
-  nasa: "MODIS Terra true color",
+  nasa: "VIIRS true color",
   satellite: "Esri World Imagery",
   roads: "Esri World Transportation",
   goes: "GOES-East/West IR",

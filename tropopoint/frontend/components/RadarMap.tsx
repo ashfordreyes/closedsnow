@@ -18,7 +18,7 @@ import StatusMessage from "./StatusMessage";
 import { EMPTY_ALERTS, alertLabel, alertSourcesMessage, expiresIn, type AlertCollection, type AlertKind, type AlertTier } from "../lib/alerts";
 import { addAlertLayers, alertOverlayAnchor, visibleAlertLayers } from "../lib/map-alerts";
 import { api, responseError, sweepBounds, sweepLabel, tileTemplate, type Frame, type ProductInfo, type Station, type Sweep } from "../lib/api";
-import { ESRI_IMAGERY_TILES, ESRI_ROADS_TILES, defaultBaseStyle, modisDate } from "../lib/basemaps";
+import { ESRI_IMAGERY_TILES, ESRI_ROADS_TILES, defaultBaseStyle, viirsDate, viirsTiles } from "../lib/basemaps";
 import { beamHeightM, destinationPoint, groundRangeAndBearing } from "../lib/beam";
 import { goesSectorForView, type GoesFrame, type GoesSector } from "../lib/goes";
 import {
@@ -708,9 +708,9 @@ export default function RadarMap() {
     observedAt: goesFrame.observed_at, cadenceS: goesFrame.cadence_s,
     note: goesFrame.newer_scan_pending ? "Showing previous scan; newer one is loading" : undefined,
   } : null);
-  useReportDataAge("basemap-terra", basemap === "nasa" ? {
-    label: "MODIS Terra true color", observedAt: `${modisDate()}T00:00:00Z`, cadenceS: null,
-    display: `Daily · ${modisDate()}`, note: "Composite refreshes once a day",
+  useReportDataAge("basemap-viirs", basemap === "nasa" ? {
+    label: "VIIRS true color", observedAt: `${viirsDate()}T00:00:00Z`, cadenceS: null,
+    display: `Daily · ${viirsDate()}`, note: "Composite refreshes once a day",
   } : null);
   useReportDataAge("alerts", alerts.updated_at ? {
     label: "NWS warnings & watches", observedAt: alerts.updated_at, cadenceS: ALERTS_CADENCE_S,
@@ -886,7 +886,7 @@ function installBasemaps(instance: MapLibreMap): void {
   if (!instance.getSource("nasa")) {
     instance.addSource("nasa", {
       type: "raster",
-      tiles: [`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/${modisDate()}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`],
+      tiles: [viirsTiles()],
       tileSize: 256,
       maxzoom: 9,
       attribution: "Imagery: NASA Global Imagery Browse Services",

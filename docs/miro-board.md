@@ -22,9 +22,9 @@ Rules for agents:
 - Top left: color key and the original explainer sticky.
 - Left to right, middle: forecast model, scoring loop and webcam vision (flow of the model code).
 - Center: API and website (`api/`, `web/`), with tool tags below each box.
-- Top right: chat guide (Open WebUI, agent loop, MCP tools), ADR-0023.
-- Below `web/`: accounts and login (ADR-0024, design only), then the project notes stickies.
-- Right of that: radar map from tropopoint (ADR-0020, 0021, 0022).
+- Top right: chat guide (React chat at `/` in `new-web/`, dev mock guide on port 8100 until `api/`, agent loop, MCP tools), ADR-0032, ADR-0033.
+- Below `web/`: accounts and login (Firebase, ADR-0026), then the project notes stickies.
+- Right of that: radar map from tropopoint (ADR-0020, 0022), now "Storm Watch" in `new-web/` at `/map` (ADR-0034), linked from the chat.
 
 ## Keeping it current
 

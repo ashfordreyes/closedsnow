@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 const features = [
   {
     title: "Hyperlocal forecasts",
@@ -65,14 +67,17 @@ const Check = ({ on }: { on: boolean }) => (
 );
 
 export default function Home() {
+  useEffect(() => { document.title = "ClosedSnow: Hyperlocal Ski Area Forecasts & Conditions Reports"; }, []);
   return (
     <>
       <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <a href="/" className="text-xl font-bold tracking-tight">
+          <a href="/about" className="text-xl font-bold tracking-tight">
             Closed<span className="text-glacier">Snow</span>
           </a>
           <nav aria-label="Main" className="flex items-center gap-5 text-sm font-medium">
+            <a href="/" className="hover:text-glacier">Chat</a>
+            <a href="/map" className="hover:text-glacier">Storm Watch</a>
             <a href="#features" className="hidden hover:text-glacier sm:inline">Features</a>
             <a href="#faq" className="hidden hover:text-glacier sm:inline">FAQ</a>
             <a href="/login" className="hover:text-glacier">Log in</a>
@@ -94,8 +99,8 @@ export default function Home() {
               open paid API.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <a href="#" className="rounded-md bg-glacier px-5 py-3 font-semibold text-white hover:bg-glacier-dark">
-                See Massanutten
+              <a href="/" className="rounded-md bg-glacier px-5 py-3 font-semibold text-white hover:bg-glacier-dark">
+                Ask the guide
               </a>
               <a href="#" className="rounded-md border border-glacier px-5 py-3 font-semibold text-glacier hover:bg-white">
                 Get an API key

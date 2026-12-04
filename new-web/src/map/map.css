@@ -1,0 +1,77 @@
+/* Storm Watch: only what Tailwind utilities cannot reach. Tokens live in ../index.css. */
+
+/* Region geometry. Every fixed overlay derives its offsets from these, so regions stay
+   separated when one changes size. */
+.storm {
+  --masthead-height: 56px;
+  --gutter: 16px;
+  --rail-width: 340px;
+  --overlay-rail-width: 300px;
+  --attribution-strip: 34px;
+  --feature-progress-height: 76px;
+  color-scheme: dark;
+}
+@media (max-width: 680px) { .storm { --gutter: 12px; } }
+
+/* One focus treatment for every interactive element (USWDS: 4px solid blue-40v). */
+.storm :focus-visible { outline: 0.25rem solid var(--color-storm-primary-strong); outline-offset: 0; }
+.storm :focus:not(:focus-visible) { outline: none; }
+
+/* Select chevron: a light glyph on a dark field. */
+.storm-select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23c6cace' d='M12 5.83 15.17 9l1.41-1.41L12 3 7.41 7.59 8.83 9 12 5.83zm0 12.34L8.83 15l-1.41 1.41L12 21l4.59-4.59L15.17 15 12 18.17z'/%3E%3C/svg%3E");
+  background-position: right 0.5rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25rem;
+  padding-right: 2rem;
+}
+.storm-select option { background: var(--color-storm-panel); color: var(--color-storm-text); }
+
+/* Native range: Tailwind cannot style the track/thumb pseudo-elements. */
+.storm-range { background: transparent; }
+.storm-range::-webkit-slider-runnable-track { background: var(--color-storm-canvas); border: 1px solid var(--color-storm-border-control); height: 0.5rem; }
+.storm-range::-moz-range-track { background: var(--color-storm-canvas); border: 1px solid var(--color-storm-border-control); height: 0.5rem; }
+.storm-range::-moz-range-progress { background: var(--color-storm-primary-strong); height: 0.5rem; }
+.storm-range::-webkit-slider-thumb { appearance: none; background: var(--color-storm-primary); box-shadow: 0 0 0 2px var(--color-storm-canvas); height: 1rem; margin-top: -0.3125rem; width: 1rem; }
+.storm-range::-moz-range-thumb { background: var(--color-storm-primary); border: 0; box-shadow: 0 0 0 2px var(--color-storm-canvas); height: 1rem; width: 1rem; }
+
+/* MapLibre's own DOM: controls and attribution sit on a scrim, never bare on imagery. */
+.storm .maplibregl-ctrl-bottom-left,
+.storm .maplibregl-ctrl-bottom-right,
+.storm .maplibregl-ctrl-top-left,
+.storm .maplibregl-ctrl-top-right { z-index: 10; }
+.storm .maplibregl-ctrl-bottom-left { padding: 0 0 0.5rem 0.5rem; }
+.storm[data-progress] .maplibregl-ctrl-bottom-left { bottom: var(--feature-progress-height); }
+/* MapLibre's `.maplibregl-ctrl.maplibregl-ctrl-attrib` is a translucent white fill at two-class
+   specificity, so the expanded strip needs the same two classes to win. */
+.storm .maplibregl-ctrl-attrib.maplibregl-compact,
+.storm .maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: var(--color-storm-scrim);
+  backdrop-filter: blur(12px);
+  border-radius: 2px;
+  color: var(--color-storm-text-muted);
+  font-size: 0.75rem;
+  padding: 0.25rem 0.5rem;
+  /* Sources are added at runtime: cap the width at the overlay rail's edge. */
+  max-width: calc(100vw - var(--overlay-rail-width) - var(--gutter) * 3);
+}
+@media (max-width: 680px) { .storm .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - var(--gutter) * 2); } }
+.storm .maplibregl-ctrl-attrib a { color: var(--color-storm-text-secondary); }
+.storm .maplibregl-ctrl-attrib-button,
+.storm .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; filter: invert(1) opacity(0.6); }
+
+/* DOM markers created in script (MapLibre markers have no React parent). */
+.storm-ring-label { background: var(--color-storm-scrim); border-radius: 2px; color: var(--color-storm-text-muted); font: 0.625rem ui-monospace, Menlo, Consolas, monospace; padding: 1px 4px; pointer-events: none; white-space: nowrap; }
+.storm-station-marker { background: var(--color-storm-canvas); border: 1px solid var(--color-storm-border); border-radius: 2px; color: var(--color-storm-text-secondary); cursor: pointer; font: 500 0.625rem ui-monospace, Menlo, Consolas, monospace; padding: 1px 4px; white-space: nowrap; }
+.storm-station-marker:hover, .storm-station-marker:focus-visible { border-color: var(--color-storm-primary); color: var(--color-storm-text); }
+/* Resort labels sit on imagery, so they carry their own scrim. */
+.storm-resort-marker { align-items: center; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.storm-resort-marker i { background: var(--color-storm-accent); border: 2px solid var(--color-storm-canvas); border-radius: 50%; display: block; height: 10px; width: 10px; }
+.storm-resort-marker span { background: var(--color-storm-scrim); border-radius: 2px; color: var(--color-storm-text); font: 600 0.6875rem system-ui, sans-serif; padding: 1px 5px; white-space: nowrap; }
+
+/* Low-power mode: blur and shadows re-composite behind the map every frame, which weak GPUs
+   cannot keep up with. The scrim goes near-opaque so panels stay legible without blur. */
+html[data-low-power="true"] { --color-storm-scrim: rgb(45 46 47 / 0.98); --shadow-panel: none; }
+html[data-low-power="true"] .storm *,
+html[data-low-power="true"] .storm { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; transition: none !important; animation: none !important; }
