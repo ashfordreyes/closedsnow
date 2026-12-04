@@ -58,6 +58,14 @@ One file per decision: `docs/adr/NNNN-short-title.md`. Next number = highest exi
 
 Never delete an ADR. To reverse one, add a new ADR and set the old one's Status to `superseded by ADR-NNNN`. Also log each new ADR in `changelog.txt`.
 
+## 4. Miro board — design source of truth
+
+The Miro board (https://miro.com/app/board/uXjVEKyAdio=/, details in `docs/miro-board.md`, ADR-0025) is the source of truth for system design and stack choices.
+
+- Read it (Miro MCP tools) before design or stack work. If it conflicts with an ADR or the code, ask the user, then fix whichever is wrong.
+- Update it in the same turn as any change that adds, removes or re-wires a component, and add a changelog line (`Miro board <id>` in the file column). Check that ADR numbers shown on the board exist in `docs/adr/`.
+- Tag colors are the user's comfort level with that part (green understood, yellow mostly, orange partly, red not yet, purple idea, grey pill = unrated tool tag). Never recolor existing tags. Colors you put on new tags are guesses; say so in your reply.
+
 ## General working rules
 
 - Ask before decisions that are the user's to make; otherwise proceed with sensible defaults and record significant ones as ADRs.

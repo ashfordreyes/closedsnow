@@ -1,0 +1,13 @@
+users can rate responses
+what i mean by this is when the agent returns a response every now and then or maybe every time,
+they will be offered a little rating bar sort of like claude code asks every now and then to see how its doing
+we can use this feedback to gauge what people are thinking of the app
+
+users can upload videos w/ a social media aspect n free dataset for me
+since visual confirmation of features by the CNN is a main offering/tool the agent can make use of, i think it would
+be quite cool to also host videos for users/photos from like their gopro for example. we can explain in the terms
+that we can use the video for a training dataset to improve the site and in return we can host the videos for free
+
+users can submit their own data to improve the dataset for everyon
+since I will write my own knowledge into a parquet database, we can add a way for users to provide their own notes
+and then we can add those to the parquet database and more easily expand the map to other mountains

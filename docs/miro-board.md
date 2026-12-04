@@ -1,0 +1,31 @@
+# Miro board: design source of truth
+
+Board: https://miro.com/app/board/uXjVEKyAdio=/ ("ClosedSnow High Level Overview Stack Diagram"). See ADR-0025.
+
+## Tag colors mean the user's comfort level
+
+| Color | Meaning |
+|---|---|
+| Green | I understand it and have my own plan |
+| Yellow | Mostly understand it, a few gaps (wording inferred by Claude; the user should confirm) |
+| Orange | Partly understand it, want help |
+| Red | Do not understand it yet, Claude leads |
+| Purple | Idea to explore, not committed |
+| Grey pill | Tool or library tag, not rated |
+
+Rules for agents:
+- Never recolor a tag the user placed. Colors on tags an agent adds are guesses; say so in the reply.
+- Light-yellow and light-blue stickies are notes, not comfort ratings. Blue stickies are agent status notes with a date.
+
+## Layout (as of 2026-12-04)
+
+- Top left: color key and the original explainer sticky.
+- Left to right, middle: forecast model, scoring loop and webcam vision (flow of the model code).
+- Center: API and website (`api/`, `web/`), with tool tags below each box.
+- Top right: chat guide (Open WebUI, agent loop, MCP tools), ADR-0023.
+- Below `web/`: accounts and login (ADR-0024, design only), then the project notes stickies.
+- Right of that: radar map from tropopoint (ADR-0020, 0021, 0022).
+
+## Keeping it current
+
+Update the board in the same turn as any change that adds, removes or re-wires a component, add a `changelog.txt` line, and check that ADR numbers on the board exist in `docs/adr/`.

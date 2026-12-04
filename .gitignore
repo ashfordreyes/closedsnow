@@ -1,3 +1,41 @@
 # Dataset contents are not tracked; the directory is kept via .gitkeep
 /datasets/*
 !/datasets/.gitkeep
+
+# --- Secrets: never commit (ADR-0026). Templates named *.example are allowed. ---
+.env
+.env.*
+!.env.example
+*.env
+.envrc
+.dev.vars
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa*
+id_ed25519*
+# Google Cloud / Firebase service-account keys and local credentials
+*service-account*.json
+*serviceaccount*.json
+*-firebase-adminsdk-*.json
+*credentials*.json
+client_secret*.json
+application_default_credentials.json
+.firebase/
+.firebaserc.local
+.gcloud/
+secrets/
+*.secret
+*.secrets
+.npmrc
+.pypirc
+.netrc
+
+# --- Build output and dependencies ---
+node_modules/
+dist/
+.venv/
+__pycache__/
