@@ -1,0 +1,678 @@
+#!/usr/bin/env python3
+"""Run ClosedSnow locally, talk to the guide, or check the app."""
+
+import argparse
+import errno
+import json
+import os
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+from collections import deque
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit, urlunsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+ROOT = Path(__file__).resolve().parent.parent
+BACKEND = ROOT / "tropopoint" / "backend"
+FRONTEND = ROOT / "new-web"
+BACKEND_PYTHON = BACKEND / ".venv/bin/python"
+UVICORN = BACKEND / ".venv/bin/uvicorn"
+MOCK = ROOT / "bin/mock_guide.py"
+RADAR_PORT = 8000
+GUIDE_PORT = 8100
+RADAR_URL = f"http://127.0.0.1:{RADAR_PORT}"
+GUIDE_URL = f"http://127.0.0.1:{GUIDE_PORT}"
+CHAT_PATH = "/api/v1/chat/completions"
+BACKEND_SETUP = "cd tropopoint/backend && python3 -m venv .venv && . .venv/bin/activate && pip install -e ."
+FRONTEND_SETUP = "cd new-web && npm install"
+PYTEST_SETUP = "tropopoint/backend/.venv/bin/python -m pip install pytest"
+BUFFER_LINES = 500
+FRAME_INTERVAL = 0.1
+TERM_GRACE = 5.0
+RESET = "\x1b[0m"
+DIM = "\x1b[2m"
+ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+secrets = set()
+
+
+def redact(text):
+    for secret in secrets:
+        text = text.replace(secret, "[set]")
+    return text
+
+
+class Service:
+    def __init__(self, name, command, cwd, env, url):
+        self.name = name
+        self.command = command
+        self.cwd = cwd
+        self.env = env
+        self.url = url
+        self.process = None
+        self.lines = deque(maxlen=BUFFER_LINES)
+        self.lock = threading.Lock()
+        self.dirty = True
+
+    def start(self):
+        self.process = subprocess.Popen(
+            self.command,
+            cwd=self.cwd,
+            env=self.env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
+            start_new_session=True,
+        )
+        threading.Thread(target=self._read, daemon=True).start()
+
+    def _read(self):
+        for line in self.process.stdout:
+            with self.lock:
+                self.lines.append(redact(ANSI.sub("", line.rstrip("\n"))))
+                self.dirty = True
+        with self.lock:
+            self.dirty = True
+
+    def status(self):
+        if self.process is None:
+            return "pending", None
+        code = self.process.poll()
+        if code is None:
+            return "running", self.process.pid
+        return f"exited {code}", None
+
+    def tail(self, count):
+        with self.lock:
+            self.dirty = False
+            return list(self.lines)[-count:]
+
+    def stop(self):
+        if self.process is None or self.process.poll() is not None:
+            return
+        try:
+            os.killpg(self.process.pid, signal.SIGTERM)
+        except ProcessLookupError:
+            return
+        try:
+            self.process.wait(timeout=TERM_GRACE)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(self.process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            self.process.wait()
+
+
+def parse_dotenv(path):
+    values = {}
+    if not path.is_file():
+        return values
+    for raw in path.read_text().splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        value = value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        values[key.strip()] = value
+    return values
+
+
+def build_env(defaults, dotenv_path):
+    env = dict(defaults)
+    env.update(parse_dotenv(dotenv_path))
+    env.update(os.environ)
+    return env
+
+
+def web_env():
+    env = dict(parse_dotenv(FRONTEND / ".env"))
+    env.update(build_env({}, FRONTEND / ".env.local"))
+    return env
+
+
+def radar_env():
+    return build_env({"RADAR_API_SECRET": "local-dev"}, BACKEND / ".env")
+
+
+def local_url(port):
+    return f"http://127.0.0.1:{port}"
+
+
+def display_url(url):
+    parsed = urlsplit(url)
+    return urlunsplit((parsed.scheme, parsed.netloc.rsplit("@", 1)[-1], parsed.path, "", ""))
+
+
+def safe_url(url):
+    return display_url(url) if urlsplit(url).scheme in ("http", "https") else "[invalid URL]"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+http = build_opener(NoRedirect())
+
+
+def open_http(url, *, headers=None, data=None, timeout=30):
+    request = Request(url, data=data, headers=headers or {})
+    try:
+        return http.open(request, timeout=timeout)
+    except HTTPError as response:
+        return response
+
+
+def verify(condition, detail):
+    if not condition:
+        raise ValueError(detail)
+
+
+def error_message(payload):
+    if isinstance(payload, dict):
+        error = payload.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            return error["message"]
+    raise ValueError("Expected an error JSON object with a message string.")
+
+
+def read_error(response):
+    try:
+        return error_message(json.load(response))
+    except ValueError:
+        return f"Guide returned HTTP {response.status}."
+
+
+def request_chat(target, token, messages=None, *, body=None):
+    if body is None:
+        body = json.dumps({
+            "model": "closedsnow-guide", "stream": True, "messages": messages,
+        }).encode()
+    headers = {"Content-Type": "application/json", "Accept": "text/event-stream"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return open_http(target.rstrip("/") + CHAT_PATH, headers=headers, data=body)
+
+
+def read_stream(response, on_delta, on_raw=None):
+    verify(response.headers.get_content_type() == "text/event-stream", "Expected text/event-stream.")
+    done = False
+    count = 0
+    for raw in response:
+        line = raw.decode("utf-8").rstrip("\r\n")
+        if on_raw is not None:
+            on_raw(line)
+        if not line.startswith("data:"):
+            continue
+        verify(not done, "Received data after [DONE].")
+        value = line[5:].strip()
+        if value == "[DONE]":
+            done = True
+            # CLI chat can finish immediately. The checker also verifies the stream's end.
+            if on_raw is not None:
+                break
+            continue
+        try:
+            event = json.loads(value)
+        except ValueError as exc:
+            raise ValueError("Invalid JSON in guide stream.") from exc
+        if isinstance(event, dict) and "error" in event:
+            raise ValueError(error_message(event))
+        try:
+            delta = event["choices"][0]["delta"]["content"]
+        except (KeyError, IndexError, TypeError) as exc:
+            raise ValueError("Missing text delta in guide stream.") from exc
+        verify(isinstance(delta, str), "Expected a string delta in guide stream.")
+        count += 1
+        on_delta(delta)
+    verify(done, "Guide stream ended before [DONE].")
+    return count
+
+
+def user_message(content):
+    return {"role": "user", "content": content}
+
+
+def read_history(path):
+    if path is None:
+        return []
+    try:
+        with path.open() as source:
+            messages = json.load(source)
+    except (OSError, ValueError) as exc:
+        raise ValueError("Could not read history as JSON.") from exc
+    verify(isinstance(messages, list) and all(
+        isinstance(item, dict) and item.get("role") in ("user", "assistant")
+        and isinstance(item.get("content"), str) for item in messages
+    ), "History must be a JSON array of user or assistant messages.")
+    return [{"role": item["role"], "content": item["content"]} for item in messages]
+
+
+def chat(args, env):
+    target = env.get("CHAT_BACKEND") or GUIDE_URL
+    token = args.token or env.get("CLOSEDSNOW_TOKEN")
+    if token:
+        secrets.add(token)
+    messages = (read_history(args.history) + [user_message(args.message)])[-20:]
+    started = time.monotonic()
+    first_token = None
+
+    def on_delta(delta):
+        nonlocal first_token
+        if delta and first_token is None:
+            first_token = time.monotonic() - started
+        if not args.raw:
+            print(redact(delta), end="", flush=True)
+
+    def on_raw(line):
+        if args.raw:
+            print(redact(line), flush=True)
+
+    try:
+        response = request_chat(target, token, messages)
+    except (URLError, ConnectionError, TimeoutError):
+        print(f"Guide not running at {safe_url(target)}. Start it with: closedsnow start dev", file=sys.stderr)
+        return 1
+    with response:
+        if response.status != 200:
+            raise ValueError(read_error(response))
+        count = read_stream(response, on_delta, on_raw)
+        elapsed = time.monotonic() - started
+        first = f"{first_token:.3f}s" if first_token is not None else "—"
+        style = (DIM, RESET) if sys.stdout.isatty() else ("", "")
+        print(f"\n{style[0]}HTTP {response.status} | first token {first} | total {elapsed:.3f}s | {count} deltas{style[1]}")
+    return 0
+
+
+def port_free(port):
+    with socket.socket() as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind(("127.0.0.1", port))
+            return True
+        except OSError as exc:
+            if exc.errno != errno.EADDRINUSE:
+                raise
+            return False
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def identify_port(port):
+    if not shutil.which("ss"):
+        return ""
+    result = subprocess.run(["ss", "-Hltnp", f"sport = :{port}"],
+                            capture_output=True, text=True, check=False)
+    owner = re.search(r"users:\(\((.*)\)\)", result.stdout)
+    return f" ({redact(owner[1])})" if owner else ""
+
+
+def preflight(args, web_port, external):
+    problems = []
+    if not args.no_radar and not UVICORN.is_file():
+        problems.append(f"Radar environment is missing. From the repository root, run:\n{BACKEND_SETUP}\n"
+                        "For chat only, use --no-radar.")
+    if not (FRONTEND / "node_modules").is_dir():
+        problems.append(f"Web dependencies are missing. From the repository root, run:\n{FRONTEND_SETUP}")
+    ports = [("web", web_port)]
+    if not args.no_radar:
+        ports.append(("radar", RADAR_PORT))
+    if not external:
+        ports.append(("guide", GUIDE_PORT))
+    for name, port in ports:
+        if not port_free(port):
+            problems.append(f"Port {port} for {name} is in use{identify_port(port)}.")
+    if problems:
+        raise ValueError("\n\n".join(problems))
+
+
+def radar_service(port, env, reload=False):
+    command = [str(UVICORN), "app.main:app", "--host", "127.0.0.1", "--port", str(port)]
+    if reload:
+        command.append("--reload")
+    return Service("radar", command, BACKEND, env, local_url(port) + "/docs")
+
+
+def mock_service(port, env, *, anonymous=False, fast=False):
+    command = [sys.executable, str(MOCK), "--port", str(port)]
+    if anonymous:
+        command.append("--allow-anonymous")
+    if fast:
+        command.append("--fast")
+    return Service("guide", command, ROOT, env, local_url(port) + "/healthz")
+
+
+def health_status(url, headers=None, timeout=1):
+    with open_http(url, headers=headers, timeout=timeout) as response:
+        return response.status
+
+
+def wait_ready(service, url, headers=None):
+    deadline = time.monotonic() + 25
+    while time.monotonic() < deadline and service.process.poll() is None:
+        try:
+            if health_status(url, headers) == 200:
+                return
+        except (OSError, URLError):
+            pass
+        time.sleep(FRAME_INTERVAL)
+    logs = "\n".join(service.tail(10))
+    raise ValueError(f"{service.name} did not become ready." + (f"\n{logs}" if logs else ""))
+
+
+def probe_guide(service):
+    try:
+        with open_http(service.url, timeout=3) as response:
+            status = f"/healthz returned HTTP {response.status}"
+            if response.status == 200:
+                try:
+                    body = json.load(response)
+                    if isinstance(body, dict) and body.get("mock") is True:
+                        status += " (mock guide)"
+                except ValueError:
+                    pass
+    except (OSError, URLError, ValueError):
+        status = "/healthz unavailable"
+    service.note(status)
+
+
+def clip(text, width):
+    return text if len(text) <= width else text[:max(0, width - 1)] + "…"
+
+
+def render(services, out):
+    size = shutil.get_terminal_size((100, 30))
+    count = len(services)
+    width = max(1, (size.columns - (count - 1) * 3) // count)
+    height = max(1, size.lines - 4)
+    headers = []
+    for svc in services:
+        state, pid = svc.status()
+        label = f"{svc.name} {state}" + (f" pid {pid}" if pid else "")
+        headers.append(f"{clip(label, width):<{width}}")
+    columns = []
+    for svc in services:
+        tail = [clip(line, width) for line in svc.tail(height)]
+        columns.append([""] * (height - len(tail)) + tail)
+    frame = [
+        "\x1b[H\x1b[2J",
+        " │ ".join(headers) + "\n",
+        "─┼─".join(["─" * width] * count) + "\n",
+        " │ ".join(f"{clip(safe_url(svc.url), width):<{width}}" for svc in services) + "\n",
+    ]
+    for row in zip(*columns):
+        frame.append(" │ ".join(f"{column:<{width}}" for column in row) + "\n")
+    frame.append("Ctrl-C to stop")
+    out.write("".join(frame))
+    out.flush()
+
+
+def run_child(name, command, cwd, env):
+    service = Service(name, command, cwd, env, "")
+    try:
+        service.start()
+        while service.process.poll() is None:
+            service.flush()
+            time.sleep(FRAME_INTERVAL)
+        service.reader.join(timeout=0.5)
+        service.flush()
+        return service.process.returncode
+    finally:
+        service.stop()
+
+
+def start(args, env):
+    prod = args.mode == "prod"
+    web_port = 4173 if prod else 5173
+    external = env.get("CHAT_BACKEND")
+    preflight(args, web_port, external)
+    backend = radar_env()
+    if "RADAR_API_SECRET" not in env:
+        env["RADAR_API_SECRET"] = backend["RADAR_API_SECRET"]
+    backend["RADAR_API_SECRET"] = env["RADAR_API_SECRET"]
+    env["RADAR_BACKEND"] = env.get("RADAR_BACKEND") or RADAR_URL
+    env["CHAT_BACKEND"] = external or GUIDE_URL
+    if prod and run_child("web build", ["npm", "run", "build"], FRONTEND, env):
+        raise ValueError("Web build failed.")
+    radar = [] if args.no_radar else [radar_service(RADAR_PORT, backend, reload=not prod)]
+    if external:
+        guide = Service("guide", None, ROOT, env, external.rstrip("/") + "/healthz")
+        guide.note(f"external: {safe_url(external)}")
+    else:
+        guide = mock_service(GUIDE_PORT, env, anonymous=env.get("VITE_SKIP_LOGIN") == "true")
+    web = Service("web", ["npm", "run", "preview" if prod else "dev", "--",
+                          "--host", "127.0.0.1", "--port", str(web_port), "--strictPort"],
+                  FRONTEND, env, local_url(web_port))
+    services = [*radar, guide, web]
+    tty = sys.stdout.isatty()
+    if tty:
+        print("\x1b[?1049h\x1b[?25l", end="", flush=True)
+    try:
+        for svc in services:
+            svc.start()
+            if not tty:
+                print(f"{svc.name}: {safe_url(svc.url)}", flush=True)
+        if not external:
+            wait_ready(guide, guide.url)
+        threading.Thread(target=probe_guide, args=(guide,), daemon=True).start()
+        previous = None
+        while True:
+            states = [svc.status()[0] for svc in services]
+            if tty:
+                if previous != states or any(svc.dirty for svc in services):
+                    render(services, sys.stdout)
+            else:
+                for svc in services:
+                    svc.flush(prefixed=True)
+            if any(svc.process is not None and svc.process.poll() is not None for svc in services):
+                failed = next(svc for svc in services if svc.status()[0].startswith("exited"))
+                raise ValueError(f"{failed.name} {failed.status()[0]}.")
+            previous = states
+            time.sleep(FRAME_INTERVAL)
+    except Interrupted:
+        return 0
+    finally:
+        if tty:
+            print("\x1b[?25h\x1b[?1049l", end="", flush=True)
+        for svc in reversed(services):
+            svc.stop()
+
+
+def radar_smoke(env):
+    port = free_port()
+    settings = dict(env, RADAR_API_SECRET="local-dev", TROPOPOINT_GOES_PREFETCH="0")
+    service = radar_service(port, settings)
+    url = local_url(port) + "/healthz"
+    headers = {"x-radar-api-secret": "local-dev"}
+    try:
+        service.start()
+        wait_ready(service, url, headers)
+        verify(health_status(url, headers) == 200, "Radar health with the secret must return 200.")
+        verify(health_status(url) == 401, "Radar health without the secret must return 401.")
+    finally:
+        service.stop()
+
+
+def expect_guide_error(response, expected):
+    with response:
+        if isinstance(expected, range):
+            verify(response.status in expected, f"Expected HTTP 4xx, got {response.status}.")
+        else:
+            verify(response.status == expected, f"Expected HTTP {expected}, got {response.status}.")
+        return error_message(json.load(response))
+
+
+def guide_contract(env, report):
+    external = env.get("CHAT_BACKEND")
+    port = free_port() if not external else None
+    target = external or local_url(port)
+    token = env.get("CLOSEDSNOW_TOKEN") if external else "mock-contract"
+    if external and not token:
+        raise ValueError("Set CLOSEDSNOW_TOKEN to check an external guide.")
+    service = mock_service(port, env, fast=True) if not external else None
+    messages = [user_message("Massanutten or Wintergreen this Saturday?")]
+    try:
+        if service:
+            service.start()
+            wait_ready(service, service.url)
+        parts = []
+        with request_chat(target, token, messages) as response:
+            verify(response.status == 200, f"Expected HTTP 200, got {response.status}.")
+            read_stream(response, parts.append)
+        answer = "".join(parts)
+        verify(bool(answer.strip()), "Guide answer was empty.")
+        expect_guide_error(request_chat(target, None, messages), 401)
+        for body in (b"invalid", b'{"model":"closedsnow-guide","stream":true}',
+                     b'{"model":"closedsnow-guide","stream":true,"messages":[]}'):
+            expect_guide_error(request_chat(target, token, body=body), range(400, 500))
+        if external:
+            report("guide mock fixtures", "SKIP", "external guide")
+            return
+        for prompt, expected in (("!401", 401), ("!error", 500)):
+            expect_guide_error(request_chat(target, token, [user_message(prompt)]), expected)
+        with request_chat(target, token, [user_message("!midstream")]) as response:
+            verify(response.status == 200, "Expected HTTP 200 before the mock stream error.")
+            verify(response.headers.get_content_type() == "text/event-stream", "Expected text/event-stream.")
+            saw_delta = False
+            for raw in response:
+                if not raw.startswith(b"data:"):
+                    continue
+                event = json.loads(raw[5:])
+                if "error" in event:
+                    error_message(event)
+                    verify(saw_delta, "Expected deltas before the mock stream error.")
+                    break
+                verify(isinstance(event["choices"][0]["delta"]["content"], str), "Expected a string delta.")
+                saw_delta = True
+            else:
+                raise ValueError("Mock stream did not send an error event.")
+        verify(answer.startswith("(Mock answer, made-up numbers.)"), "Mock label is missing.")
+        image = re.search(r"!\[[^\]]+\]\((/[^)]+)\)", answer)
+        verify(image is not None and not image[1].startswith("//"), "Mock webcam image is missing.")
+        with open_http(target + image[1]) as response:
+            verify(response.status == 200 and response.headers.get_content_type() == "image/svg+xml",
+                   "Mock webcam must return HTTP 200 with image/svg+xml.")
+    finally:
+        if service:
+            service.stop()
+
+
+def check(env):
+    results = []
+
+    def report(name, status, detail=""):
+        results.append((name, status, detail))
+
+    def run(name, callback):
+        try:
+            callback()
+        except (ValueError, OSError, KeyError, TypeError, IndexError) as exc:
+            report(name, "FAIL", redact(str(exc)))
+        else:
+            report(name, "PASS")
+
+    def command(name, args, cwd, settings):
+        verify(run_child(name, args, cwd, settings) == 0, "Command exited nonzero.")
+
+    backend = radar_env()
+    run("web build", lambda: command("web build", ["npm", "run", "build"], FRONTEND, env))
+    run("web tests", lambda: command("web tests", ["npm", "test"], FRONTEND, env))
+    if not BACKEND_PYTHON.is_file():
+        report("radar tests", "SKIP", f"venv missing. Run {BACKEND_SETUP} then {PYTEST_SETUP}")
+    elif run_child("pytest probe", [str(BACKEND_PYTHON), "-c",
+                   "from importlib.util import find_spec; raise SystemExit(find_spec('pytest') is None)"],
+                   BACKEND, backend):
+        report("radar tests", "SKIP", f"pytest missing. Run {PYTEST_SETUP}")
+    else:
+        run("radar tests", lambda: command("radar tests", [str(BACKEND_PYTHON), "-m", "pytest", "-q"],
+                                          BACKEND, backend))
+    if UVICORN.is_file():
+        run("radar smoke", lambda: radar_smoke(backend))
+    else:
+        report("radar smoke", "SKIP", f"uvicorn missing. Run {BACKEND_SETUP}")
+    run("guide contract", lambda: guide_contract(env, report))
+    api = ROOT / "api"
+    if not api.is_dir():
+        report("api/", "SKIP", "api/ not built yet")
+    elif (api / "tests").is_dir() and any((api / "tests").rglob("test_*.py")):
+        python = api / ".venv/bin/python"
+        run("api/", lambda: command("api/", [str(python) if python.is_file() else sys.executable,
+                                           "-m", "pytest", "-q"], api, env))
+    else:
+        report("api/", "SKIP", "api/ has no pytest suite")
+    width = max(len(name) for name, _, _ in results)
+    print(f"\n{'Check':<{width}}  Result  Detail")
+    for name, status, detail in results:
+        print(f"{name:<{width}}  {status:<6}  {detail}")
+    return int(any(status == "FAIL" for _, status, _ in results))
+
+
+class Interrupted(BaseException):
+    pass
+
+
+def install_signal_handlers():
+    stopping = threading.Event()
+
+    def stop(*_):
+        if not stopping.is_set():
+            stopping.set()
+            raise Interrupted()
+
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, stop)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(
+        prog="closedsnow",
+        description=__doc__,
+        epilog='From the repository root, install with: ln -s "$PWD/bin/closedsnow" ~/.local/bin/closedsnow',
+    )
+    commands = parser.add_subparsers(dest="command", required=True)
+    launch = commands.add_parser("start", help="start dev or prod services")
+    launch.add_argument("mode", choices=("dev", "prod"))
+    launch.add_argument("--no-radar", action="store_true")
+    terminal = commands.add_parser("chat", help="stream a guide answer to the terminal")
+    terminal.add_argument("message")
+    terminal.add_argument("--token")
+    terminal.add_argument("--raw", action="store_true")
+    terminal.add_argument("--history", type=Path)
+    commands.add_parser("check", help="run builds, tests and contract checks")
+    args = parser.parse_args(argv)
+    install_signal_handlers()
+    try:
+        env = web_env()
+        for settings in (env, radar_env()):
+            for key in ("RADAR_API_SECRET", "CLOSEDSNOW_TOKEN"):
+                value = settings.get(key)
+                if value and value != "local-dev":
+                    secrets.add(value)
+        if args.command == "start":
+            return start(args, env)
+        if args.command == "chat":
+            return chat(args, env)
+        return check(env)
+    except Interrupted:
+        return 130
+    except (ValueError, OSError) as exc:
+        print(redact(str(exc)), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
