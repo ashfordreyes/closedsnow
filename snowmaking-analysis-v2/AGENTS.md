@@ -5,18 +5,10 @@ this repository. `CLAUDE.md` points here so Codex and Claude use the same rules.
 
 ## Prompt journal
 
-At the start of each user task:
-
-1. Run `date -u +"%Y-%m-%d %H:%M UTC"` and use the device's result.
-2. Append the user's prompt to the root `prompts.txt` in this format:
-   `[YYYY-MM-DD HH:MM UTC] <exact prompt text>`.
-3. Preserve multiline prompts. Do not log generated environment metadata or
-   tool output as though it were part of the user's prompt.
-4. If a prompt contains an actual credential or secret value, replace only
-   that value with `[REDACTED]` before writing it.
-
-The root `prompts.txt` is the active journal. Files under `docs/` with similar
-names are historical context; do not append new prompts to them.
+Conversation logging follows the root `AGENTS.md` section 1 (one log in
+`docs/conversations/`, written by hooks for Claude Code and Codex, by
+`log-prompt.sh` for other agents). `prompts.txt` here is a frozen historical
+journal; do not append new prompts to it.
 
 Update `README.md` and `CHANGELOG.md` only for material repository changes, not
 for every question or analysis-only response.

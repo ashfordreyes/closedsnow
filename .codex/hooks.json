@@ -1,0 +1,25 @@
+{
+  "description": "Conversation log (ADR-0030): same logger as .claude/settings.json",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/docs/conversations/log-hook.py\" user"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"$(git rev-parse --show-toplevel)/docs/conversations/log-hook.py\" agent-last"
+          }
+        ]
+      }
+    ]
+  }
+}

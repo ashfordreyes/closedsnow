@@ -4,6 +4,11 @@
 Usage (wired in .claude/settings.json):
   log-hook.py user   # UserPromptSubmit hook: logs the prompt the user typed
   log-hook.py agent  # Stop hook: logs the assistant's visible reply text
+  log-hook.py agent-last  # Codex Stop hook: logs payload["last_assistant_message"]
+
+Claude Code and Codex both send {"prompt": ...} on UserPromptSubmit, so `user`
+serves both. Codex's transcript format is not a stable interface, so its Stop
+hook logs the final reply message from the payload instead of parsing it.
 
 Reads the hook JSON from stdin and writes through log-prompt.sh, so time
 stamping, newline flattening and 200-line rotation stay in one place.
@@ -115,6 +120,11 @@ def log_agent(payload):
             f.write(new[-1].get("uuid", ""))
 
 
+def log_agent_last(payload):
+    log("agent", payload.get("last_assistant_message") or "")
+    print("{}")  # Codex requires JSON on stdout for a Stop hook that exits 0
+
+
 def main():
     role = sys.argv[1] if len(sys.argv) > 1 else ""
     try:
@@ -125,6 +135,8 @@ def main():
         log("user", payload.get("prompt", ""))
     elif role == "agent":
         log_agent(payload)
+    elif role == "agent-last":
+        log_agent_last(payload)
 
 
 if __name__ == "__main__":
