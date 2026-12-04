@@ -5,9 +5,11 @@ import Home from "./Home";
 
 const skipLogin = import.meta.env.DEV && import.meta.env.VITE_SKIP_LOGIN === "true";
 const Login = lazy(() => import("./Login"));
+const Chat = lazy(() => import("./Chat"));
 
-// No router yet: two pages, plain links, the dev server and host fall back to index.html.
-const Page = !skipLogin && window.location.pathname.startsWith("/login") ? Login : Home;
+// No router yet: three pages, plain links, the dev server and host fall back to index.html.
+const path = window.location.pathname;
+const Page = !skipLogin && path.startsWith("/login") ? Login : path.startsWith("/chat") ? Chat : Home;
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
