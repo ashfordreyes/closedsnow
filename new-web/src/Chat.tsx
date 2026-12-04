@@ -48,8 +48,8 @@ function Markdown({ content }: { content: string }) {
             <a href={href} target="_blank" rel="noopener noreferrer" className="text-glacier-dark underline">{children}</a>
           ) : <>{children}</>,
           img: ({ src, alt }) => src ? (
-            <a href={src} target="_blank" rel="noopener noreferrer" className="inline-block max-w-full rounded-lg">
-              <img src={src} alt={alt ?? ""} className="max-w-full rounded-lg" />
+            <a href={src} target="_blank" rel="noopener noreferrer" className="block max-w-xl rounded-lg">
+              <img src={src} alt={alt ?? ""} className="h-auto w-full rounded-lg" />
             </a>
           ) : <>{alt}</>,
           table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
