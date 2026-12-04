@@ -1,6 +1,6 @@
 # ADR-0031: Custom React chat page in new-web/ instead of Open WebUI
 - Date: 2026-12-04
-- Status: accepted
+- Status: superseded by ADR-0032
 - Context: ADR-0023 chose Open WebUI as the chat front end. The user now wants the chat to be a plain page inside the web app, shown after login and looking like any AI app: one conversation, no sidebar, no history, no search. Saving old chats would need a backend that does not exist yet. The agent harness (ADR-0028) is not built, so the page starts with a stub reply.
 - Decision: Build the chat as `new-web/src/Chat.tsx` at `/chat`, behind the Firebase login (ADR-0026). It keeps the conversation in memory only and calls one function, `askGuide(conversation)`, which is a placeholder until the harness in `api/` exists; that function will then call the harness's OpenAI-style endpoint. ADR-0023 is superseded. ADR-0028's harness is unchanged, and it no longer needs to hide behind Open WebUI.
 - Alternatives: Keep Open WebUI (heavier service, forced branding above 50 users, a second look and feel); a hosted chat widget (sends skier data to a vendor).

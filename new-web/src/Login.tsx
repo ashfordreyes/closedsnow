@@ -2,15 +2,14 @@ import { useEffect, useState, type FormEvent } from "react";
 import {
   GoogleAuthProvider,
   createUserWithEmailAndPassword,
-  onAuthStateChanged,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
-  signOut,
-  type User,
 } from "firebase/auth";
 import { FirebaseError } from "firebase/app";
 import { auth } from "./firebase";
+import { useUser } from "./auth";
+import { safeNext } from "./redirect";
 
 const messages: Record<string, string> = {
   "auth/invalid-credential": "Wrong email or password.",
@@ -25,7 +24,8 @@ const explain = (e: unknown) =>
   e instanceof FirebaseError ? (messages[e.code] ?? `Sign-in failed (${e.code}).`) : "Something went wrong.";
 
 export default function Login() {
-  const [user, setUser] = useState<User | null | undefined>(undefined);
+  const user = useUser();
+  const next = safeNext(new URLSearchParams(window.location.search).get("next"));
   const [mode, setMode] = useState<"login" | "signup">(new URLSearchParams(window.location.search).has("signup") ? "signup" : "login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -33,7 +33,7 @@ export default function Login() {
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
 
-  useEffect(() => onAuthStateChanged(auth, setUser), []);
+  useEffect(() => { document.title = "Log in · ClosedSnow"; }, []);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -50,11 +50,12 @@ export default function Login() {
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    run(() =>
-      mode === "login"
+    run(async () => {
+      await (mode === "login"
         ? signInWithEmailAndPassword(auth, email, password)
-        : createUserWithEmailAndPassword(auth, email, password),
-    );
+        : createUserWithEmailAndPassword(auth, email, password));
+      window.location.assign(next);
+    });
   };
 
   const reset = () =>
@@ -77,10 +78,10 @@ export default function Login() {
           <div className="mt-8 text-center">
             <p className="text-slate-600">Signed in as</p>
             <p className="font-semibold break-all">{user.email}</p>
-            <a href="/chat" className="mt-6 block rounded-md bg-glacier px-4 py-2.5 font-semibold text-white hover:bg-glacier-dark">
+            <a href={next} className="mt-6 block rounded-md bg-glacier px-4 py-2.5 font-semibold text-white hover:bg-glacier-dark">
               Continue
             </a>
-            <button onClick={() => signOut(auth)} className="mt-3 text-sm text-glacier hover:underline">
+            <button onClick={() => { void user.signOut(); }} className="mt-3 text-sm text-glacier hover:underline">
               Sign out
             </button>
           </div>
@@ -93,7 +94,7 @@ export default function Login() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => run(() => signInWithPopup(auth, new GoogleAuthProvider()))}
+              onClick={() => run(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); window.location.assign(next); })}
               className="mt-6 flex w-full items-center justify-center gap-3 rounded-md border border-slate-300 px-4 py-2.5 font-semibold hover:bg-slate-50 disabled:opacity-60"
             >
               <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">

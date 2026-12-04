@@ -33,7 +33,7 @@ Example (illustrative, numbers invented): a user asks "Going Saturday, intermedi
 
 ## Request flow
 
-Skier on the resort page -> Open WebUI (sign-in, streaming, photos) -> agent harness in `api/` -> tools -> answer. Open WebUI sees the harness as one OpenAI-style model called "ClosedSnow Guide".
+Skier on the chat page at `/` (React in `new-web/`, ADR-0032; Firebase sign-in, streaming, photos) -> agent harness in `api/` -> tools -> answer. The page calls `POST /api/v1/chat/completions` (OpenAI-style streaming) and sees the harness as one model called "closedsnow-guide". Until `api/` exists, `bin/mock_guide.py` answers on the same port (ADR-0033).
 
 Harness loop:
 1. System prompt sets the resort, the time, the rules and the tool list.
@@ -58,12 +58,12 @@ Webcam output format is still being designed. Example from the deck: `Summit cam
 
 ## Stack (from the deck)
 
-- Frontend: Open WebUI chat, React + TypeScript site, Tailwind, Vite.
+- Frontend: custom React chat page in `new-web/` (ADR-0032), TypeScript, Tailwind, Vite. Chat history stays in the browser (`localStorage`).
 - API and harness: FastAPI, OpenAI-style endpoint, Pydantic AI loop, MCP tool server, number check.
 - Models: Claude or OpenAI API (switched by config), LightGBM forecasts, PyTorch webcam CNN.
 - Data: WeatherSTEM stations and cams, NOAA HRRR, cloud and true-color overlays, Parquet + DuckDB for mountain notes, SQLite logs.
 
-Built already: forecast data and model work, webcam CNN, site. Planned: the chat guide pieces (Open WebUI, harness, MCP tools, notes search).
+Built already: forecast data and model work, webcam CNN, site. Built, with a mock guide behind it: the chat page. Planned: the chat guide pieces (harness, MCP tools, notes search).
 
 ## Satellite true-color: switch from MODIS to VIIRS
 
