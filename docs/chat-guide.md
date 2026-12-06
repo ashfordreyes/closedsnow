@@ -2,7 +2,7 @@
 
 Source: the user's final presentation for the "LLMs & You" course (2026-12-03, `ideas/ClosedSnow_Guide (2).pptx`) and `ideas/ideas.txt`. Written 2026-12-04. Chat front end: ADR-0023. Login: ADR-0026. Harness: ADR-0028. Notes store: ADR-0029. Design source of truth is still the Miro board (AGENTS.md section 4); if this file and the board disagree, ask the user.
 
-Status: design only. `api/` does not exist yet. "Built" below means built before this brief (forecast, webcam CNN, site); everything else is planned.
+Status: `api/` has a first slice (2026-12-06, ADR-0035): agent loop, MCP server with `get_conditions`, number check, turn log. The other five tools are planned. "Built" below otherwise means built before this brief (forecast, webcam CNN, site).
 
 ## What it is
 
