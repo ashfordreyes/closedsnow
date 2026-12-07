@@ -165,6 +165,12 @@ class ProjectPaths:
         return self.labels_dir / "snowmaking_roi_labels.csv"
 
     @property
+    def scene_labels_json(self) -> Path:
+        """Whole-frame box labels (skier, snowcat, debris); ADR-0042."""
+
+        return self.labels_dir / "scene_labels.json"
+
+    @property
     def timestamp_labels_json(self) -> Path:
         return self.labels_dir / "timestamp_labels.json"
 
