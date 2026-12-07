@@ -13,5 +13,11 @@ def get_conditions(resort: tools.Resort) -> tools.Conditions:
     return tools.get_conditions(resort)
 
 
+@server.tool
+def check_webcam(resort: tools.Resort, cam: str | None = None) -> tools.WebcamReading:
+    """Newest webcam reading: snowmaking by area, and the whole-frame scene (skier count, bare ground, natural snow, snowcats, debris) when that model exists. Includes the reading's age and what was not checked."""
+    return tools.check_webcam(resort, cam)
+
+
 if __name__ == "__main__":
     server.run()

@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 Resort = Literal["massanutten", "wintergreen"]
 
@@ -78,4 +78,113 @@ def get_conditions(resort: Resort, now: datetime | None = None) -> Conditions:
         base_wind_gust_mph=_number(row["10 Minute Wind Gust"]),
         summit_temperature_f=_number(row["Mountaintop Temperature"]),
         summit_humidity_pct=_number(row["Mountaintop Humidity"]),
+    )
+
+
+# --- check_webcam (ADR-0041): reads vision/'s observations/latest.json, schema v1 or v2 ---
+
+OBSERVATION_SCHEMA_VERSIONS = (1, 2)
+SCENE_CHECKS = {
+    "bare_ground": "mud or bare ground",
+    "natural_snowfall": "falling natural snow",
+    "snowcat_present": "snowcats",
+    "debris_present": "debris",
+}
+ALWAYS_NOT_CHECKED = ("grooming",)
+
+
+class WebcamScene(BaseModel):
+    """Whole-frame scene model reading. ``skier_count`` is what one camera view shows, not the whole mountain."""
+
+    model_id: str
+    skier_count: int | None = None
+    attributes: dict[str, str] = Field(default_factory=dict)
+    counts: dict[str, int] = Field(default_factory=dict)
+
+
+class WebcamReading(BaseModel):
+    resort: Resort
+    camera: str | None = None
+    available: bool
+    reason: str | None = None
+    captured_at: str | None = None
+    age_minutes: int | None = None
+    age_hours: float | None = None
+    summary: str | None = None
+    plume_labels: list[dict] = Field(default_factory=list)
+    scene: WebcamScene | None = None
+    not_checked: str = ""
+    image_path: str | None = None
+
+
+def _observations() -> Path:
+    return Path(os.environ.get("CLOSEDSNOW_OBSERVATIONS", ROOT / "observations")) / "latest.json"
+
+
+def _not_checked(scene: dict | None) -> str:
+    """What this reading did not look at, so the answer can say so (answer rule 2)."""
+    read = set()
+    if scene and scene.get("available"):
+        read = {row["name"] for row in scene.get("attributes", []) if row["value"] != "unknown"}
+    missing = [label for name, label in SCENE_CHECKS.items() if name not in read]
+    if not (scene and scene.get("available") and "skier" in scene.get("counts", {})):
+        missing.insert(0, "crowds")
+    return "Not checked: " + ", ".join([*missing, *ALWAYS_NOT_CHECKED]) + "."
+
+
+def _scene(row: dict | None) -> WebcamScene | None:
+    if not row or not row.get("available"):
+        return None
+    counts = {name: int(n) for name, n in row.get("counts", {}).items()}
+    return WebcamScene(
+        model_id=row["model_id"],
+        skier_count=counts.get("skier"),
+        attributes={a["name"]: a["value"] for a in row.get("attributes", []) if a["value"] != "unknown"},
+        counts=counts,
+    )
+
+
+def check_webcam(resort: Resort, cam: str | None = None, now: datetime | None = None) -> WebcamReading:
+    """Newest webcam reading for a resort (one camera, or the newest if ``cam`` is None)."""
+    path = _observations()
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+        version = document["schema_version"]
+        rows = [row for row in document["cameras"] if row["resort"] == resort]
+    except FileNotFoundError:
+        return WebcamReading(resort=resort, available=False, reason="No webcam readings have been written yet.")
+    except (OSError, ValueError, KeyError, TypeError):
+        return WebcamReading(resort=resort, available=False, reason="The webcam readings file could not be read.")
+    if version not in OBSERVATION_SCHEMA_VERSIONS:
+        return WebcamReading(resort=resort, available=False, reason="The webcam readings file has an unsupported version.")
+    if cam is not None:
+        rows = [row for row in rows if row["camera"] == cam]
+    if not rows:
+        what = f"camera {cam} at this resort" if cam else "any camera at this resort"
+        return WebcamReading(resort=resort, camera=cam, available=False, reason=f"No webcam reading exists for {what}.")
+    row = max(rows, key=lambda r: r["captured_at"])
+    captured = datetime.strptime(row["captured_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    age = ((now or datetime.now(timezone.utc)) - captured).total_seconds() / 60
+    scene_row = row.get("scene") if version >= 2 else None
+    scene = _scene(scene_row)
+    plume = bool(row["available"])
+    if not plume and scene is None:
+        reason = row["reason"] or "No promoted model produced a reading."
+    else:
+        reason = None
+    # The producer's summary ends with its own fixed "Not checked" text; this tool states it from what it actually has.
+    summary = row["summary"].partition(" Not checked:")[0]
+    return WebcamReading(
+        resort=resort,
+        camera=row["camera"],
+        available=plume or scene is not None,
+        reason=reason,
+        captured_at=row["captured_at"],
+        age_minutes=round(age),
+        age_hours=round(age / 60, 1),
+        summary=summary,
+        plume_labels=row["labels"] if plume else [],
+        scene=scene,
+        not_checked=_not_checked(scene_row),
+        image_path=row["image_path"],
     )

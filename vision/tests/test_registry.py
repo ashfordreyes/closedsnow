@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import unittest
 
-from snowmaking.registry import ConfigurationRegistry, RegistryError, RegistryReason
+from snowmaking.registry import ConfigurationRegistry, FULL_FRAME, RegionConfig, RegistryError, RegistryReason
 
 
 def registry_payload() -> dict:
@@ -84,6 +84,54 @@ class RegistryTests(unittest.TestCase):
         with self.assertRaises(RegistryError) as context:
             ConfigurationRegistry.from_dict(payload)
         self.assertEqual(context.exception.reason, RegistryReason.INVALID_ROI)
+
+
+    def _view(self, payload: dict) -> dict:
+        return payload["cameras"][0]["views"][0]
+
+    def test_feature_without_region_reads_whole_frame(self) -> None:
+        view = ConfigurationRegistry.from_dict(registry_payload()).cameras["camera-a"].views["view-a-v1"]
+        self.assertEqual(view.region_for("scene"), FULL_FRAME)
+
+    def test_feature_regions_parse_and_round_trip(self) -> None:
+        payload = registry_payload()
+        self._view(payload)["feature_regions"] = {
+            "plume": {"type": "rois"},
+            "scene": {"type": "polygon", "points": [[0, 500], [1920, 500], [1920, 1080], [0, 1080]]},
+        }
+        view = ConfigurationRegistry.from_dict(payload).cameras["camera-a"].views["view-a-v1"]
+        self.assertEqual(view.region_for("plume"), RegionConfig("rois"))
+        scene = view.region_for("scene")
+        self.assertEqual(scene.type, "polygon")
+        self.assertEqual(scene.points[0], (0, 500))
+        self.assertEqual(scene.to_dict()["points"][2], [1920, 1080])
+
+    def test_feature_regions_change_the_registry_hash(self) -> None:
+        plain = ConfigurationRegistry.from_dict(registry_payload()).content_sha256
+        payload = registry_payload()
+        self._view(payload)["feature_regions"] = {"scene": {"type": "frame"}}
+        self.assertNotEqual(plain, ConfigurationRegistry.from_dict(payload).content_sha256)
+
+    def test_bad_feature_regions_are_rejected(self) -> None:
+        square = [[0, 0], [10, 0], [10, 10], [0, 10]]
+        cases = {
+            "unknown type": ({"scene": {"type": "circle"}}, RegistryReason.INVALID_REGISTRY),
+            "not an object": ({"scene": "frame"}, RegistryReason.INVALID_REGISTRY),
+            "two points": ({"scene": {"type": "polygon", "points": [[0, 0], [5, 5]]}}, RegistryReason.INVALID_REGION),
+            "float point": ({"scene": {"type": "polygon", "points": [[0, 0], [5.5, 5], [9, 9]]}}, RegistryReason.INVALID_REGION),
+            "outside frame": ({"scene": {"type": "polygon", "points": [[0, 0], [5000, 0], [9, 9]]}}, RegistryReason.INVALID_REGION),
+            "no area": ({"scene": {"type": "polygon", "points": [[0, 0], [5, 5], [9, 9]]}}, RegistryReason.INVALID_REGION),
+        }
+        for name, (regions, reason) in cases.items():
+            with self.subTest(name):
+                payload = registry_payload()
+                self._view(payload)["feature_regions"] = regions
+                with self.assertRaises(RegistryError) as context:
+                    ConfigurationRegistry.from_dict(payload)
+                self.assertEqual(context.exception.reason, reason)
+        payload = registry_payload()
+        self._view(payload)["feature_regions"] = {"scene": {"type": "polygon", "points": square}}
+        ConfigurationRegistry.from_dict(payload)
 
 
 if __name__ == "__main__":

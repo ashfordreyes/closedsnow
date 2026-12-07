@@ -34,6 +34,7 @@ class RegistryReason(str, Enum):
     UNKNOWN_CAMERA = "unknown_camera"
     UNKNOWN_CAMERA_VIEW = "unknown_camera_view"
     INVALID_ROI = "invalid_roi"
+    INVALID_REGION = "invalid_region"
     MISSING_METADATA = "missing_metadata"
 
 
@@ -119,6 +120,75 @@ class ROIConfig:
         }
 
 
+REGION_TYPES = ("frame", "rois", "polygon")
+MIN_POLYGON_POINTS = 3
+
+
+@dataclass(frozen=True, slots=True)
+class RegionConfig:
+    """Which part of the frame one feature reads (ADR-0041).
+
+    ``frame`` is the whole image, ``rois`` is the view's named rectangles, and
+    ``polygon`` is a mask in the view's ``image_width`` x ``image_height``
+    coordinates.  A feature with no entry reads the whole frame.
+    """
+
+    type: str = "frame"
+    points: tuple[tuple[int, int], ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        row: dict[str, Any] = {"type": self.type}
+        if self.type == "polygon":
+            row["points"] = [list(point) for point in self.points]
+        return row
+
+
+FULL_FRAME = RegionConfig("frame")
+
+
+def _region_config(feature: str, row: Any, width: int, height: int) -> RegionConfig:
+    if not isinstance(row, Mapping):
+        raise RegistryError(RegistryReason.INVALID_REGISTRY, f"feature region {feature} must be an object")
+    kind = row.get("type")
+    if kind not in REGION_TYPES:
+        raise RegistryError(
+            RegistryReason.INVALID_REGISTRY,
+            f"feature region {feature} type must be one of {', '.join(REGION_TYPES)}",
+        )
+    if kind != "polygon":
+        return RegionConfig(kind)
+    raw_points = row.get("points")
+    if not isinstance(raw_points, list) or len(raw_points) < MIN_POLYGON_POINTS:
+        raise RegistryError(
+            RegistryReason.INVALID_REGION,
+            f"feature region {feature} needs at least {MIN_POLYGON_POINTS} points",
+        )
+    points: list[tuple[int, int]] = []
+    for point in raw_points:
+        if (
+            not isinstance(point, (list, tuple))
+            or len(point) != 2
+            or any(isinstance(value, bool) or not isinstance(value, int) for value in point)
+        ):
+            raise RegistryError(
+                RegistryReason.INVALID_REGION, f"feature region {feature} points must be [x, y] integers"
+            )
+        x, y = point
+        if not 0 <= x <= width or not 0 <= y <= height:
+            raise RegistryError(
+                RegistryReason.INVALID_REGION,
+                f"feature region {feature} point {[x, y]} is outside {width}x{height}",
+            )
+        points.append((x, y))
+    twice_area = sum(
+        points[i][0] * points[(i + 1) % len(points)][1] - points[(i + 1) % len(points)][0] * points[i][1]
+        for i in range(len(points))
+    )
+    if twice_area == 0:
+        raise RegistryError(RegistryReason.INVALID_REGION, f"feature region {feature} polygon has no area")
+    return RegionConfig("polygon", tuple(points))
+
+
 @dataclass(frozen=True, slots=True)
 class CaptureConfig:
     """How the capture stage fetches a camera (ADR-0038).
@@ -147,9 +217,17 @@ class CameraViewConfig:
     calibration_id: str | None = None
     timestamp_roi: ROIConfig | None = None
     """Region holding the burned-in clock text, read by the optional OCR adapter."""
+    feature_regions: Mapping[str, RegionConfig] = MappingProxyType({})
+    """Per-feature region (ADR-0041); a feature with no entry reads the whole frame."""
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "active_models", MappingProxyType(dict(self.active_models)))
+        object.__setattr__(self, "feature_regions", MappingProxyType(dict(self.feature_regions)))
+
+    def region_for(self, feature: str) -> RegionConfig:
+        """Region ``feature`` reads: its entry, else the whole frame."""
+
+        return self.feature_regions.get(feature, FULL_FRAME)
 
 
 @dataclass(frozen=True, slots=True)
@@ -403,6 +481,13 @@ class ConfigurationRegistry:
                 active_models = view_row.get("active_models", {})
                 if not isinstance(active_models, Mapping):
                     raise RegistryError(RegistryReason.INVALID_REGISTRY, "active_models must be an object")
+                region_rows = view_row.get("feature_regions", {})
+                if not isinstance(region_rows, Mapping):
+                    raise RegistryError(RegistryReason.INVALID_REGISTRY, "feature_regions must be an object")
+                feature_regions = {
+                    _identifier(str(feature), "feature name"): _region_config(str(feature), region_row, width, height)
+                    for feature, region_row in region_rows.items()
+                }
                 views[view_id] = CameraViewConfig(
                     camera_view_id=view_id,
                     image_width=width,
@@ -418,6 +503,7 @@ class ConfigurationRegistry:
                         else None
                     ),
                     timestamp_roi=timestamp_roi,
+                    feature_regions=feature_regions,
                 )
             active_view_id = _identifier(row.get("active_view_id"), "active_view_id")
             if active_view_id not in views:
@@ -530,7 +616,9 @@ __all__ = [
     "ConfigurationRegistry",
     "PrefixMapping",
     "REGISTRY_SCHEMA_VERSION",
+    "REGION_TYPES",
     "ROIConfig",
+    "RegionConfig",
     "RegistryError",
     "RegistryReason",
     "ResolvedObjectConfig",

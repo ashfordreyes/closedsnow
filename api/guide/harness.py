@@ -26,7 +26,8 @@ Rules:
 2. Say what you did not check (for example "Grooming: not checked").
 3. If a reading is old, say how old it is using the tool's age fields.
 4. Keep the answer to a few sentences, in plain text.
-Tools: get_conditions(resort) is the only tool connected so far. For anything else, say it is not connected yet."""
+5. check_webcam: quote its summary and say how old the reading is. Say what its not_checked field lists. skier_count is the skiers one camera view shows, not the crowd on the whole mountain, and no light or heavy thresholds exist yet: quote the count, never call it light, moderate or heavy.
+Tools: get_conditions(resort) and check_webcam(resort, cam) are connected. For anything else, say it is not connected yet."""
 
 
 def toolset() -> MCPToolset:
