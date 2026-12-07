@@ -42,7 +42,11 @@ def test_available_entry_has_quotable_summary():
     row = entry(model_id="model_v1_x", labels=[{"roi": "a", "label": "snowmaking", "confidence": 0.93},
                                                {"roi": "b", "label": "no_snowmaking", "confidence": 0.8}])
     assert row["available"] is True
-    assert row["summary"] == "Summit cam, 9:40 AM: snowmaking on (confidence 0.93)."
+    assert row["summary"] == (
+        "Summit cam, 9:40 AM: snowmaking on (confidence 0.93). "
+        "By area: a snowmaking on (0.93), b no snowmaking (0.80). "
+        "Not checked: mud or bare ground, crowds, grooming."
+    )
     assert errors({"schema_version": 1, "generated_at": "2026-12-07T15:00:00Z", "cameras": [row]}) == []
 
 

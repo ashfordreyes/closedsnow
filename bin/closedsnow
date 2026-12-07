@@ -484,6 +484,8 @@ def start(args, env):
     backend["RADAR_API_SECRET"] = env["RADAR_API_SECRET"]
     env["RADAR_BACKEND"] = env.get("RADAR_BACKEND") or RADAR_URL
     env["CHAT_BACKEND"] = external or GUIDE_URL
+    if not prod and not external:
+        env["VITE_SKIP_LOGIN"] = "true"  # Dev against the mock guide never needs Firebase sign-in.
     signal.signal(signal.SIGWINCH, lambda *_: redraw.set())
     if prod and run_child("web build", ["npm", "run", "build"], FRONTEND, env):
         raise ValueError("Web build failed.")

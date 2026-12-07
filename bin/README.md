@@ -26,7 +26,7 @@ The launcher reads `web/.env` and `web/.env.local`, with the shell taking preced
 | `CHAT_BACKEND` | Guide origin. Unset to use the mock at `http://127.0.0.1:8100`. Set it to an independently running guide to point both the Vite proxy and CLI at it. |
 | `RADAR_BACKEND` | Vite radar proxy origin, default `http://127.0.0.1:8000`. |
 | `RADAR_API_SECRET` | Server-side radar proxy secret, default `local-dev`. |
-| `VITE_SKIP_LOGIN` | Set to `true` for a fake chat account in Vite dev mode. The launcher permits anonymous requests in the mock when this is set. |
+| `VITE_SKIP_LOGIN` | Set to `true` for a fake chat account in Vite dev mode. `closedsnow start dev` sets it for you (overriding `.env.local`) unless `CHAT_BACKEND` points at an external guide; the mock guide then permits anonymous requests. |
 | `CLOSEDSNOW_TOKEN` | Bearer token for terminal chat or checking an external guide. |
 
 When the real `api/` is available, start it separately and set `CHAT_BACKEND` to its origin. With `CLOSEDSNOW_TOKEN` supplied, `closedsnow check` runs the guide contract against that server.

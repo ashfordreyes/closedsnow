@@ -18,6 +18,7 @@ from .paths import ProjectPaths
 
 SCHEMA_VERSION = 1
 NO_MODEL_REASON = "no promoted model"
+NOT_CHECKED = "Not checked: mud or bare ground, crowds, grooming."
 _PHRASES = {
     "snowmaking": "snowmaking on",
     "no_snowmaking": "no snowmaking",
@@ -41,7 +42,9 @@ def summary_line(
         return f"{camera_name}, {clock}: no camera reading ({reason or NO_MODEL_REASON})."
     active = [row for row in labels if row["label"] == "snowmaking"]
     pick = max(active or labels, key=lambda row: row["confidence"])
-    return f"{camera_name}, {clock}: {_PHRASES[pick['label']]} (confidence {pick['confidence']:.2f})."
+    headline = f"{camera_name}, {clock}: {_PHRASES[pick['label']]} (confidence {pick['confidence']:.2f})."
+    areas = ", ".join(f"{row['roi']} {_PHRASES[row['label']]} ({row['confidence']:.2f})" for row in labels)
+    return f"{headline} By area: {areas}. {NOT_CHECKED}"
 
 
 def camera_entry(
