@@ -28,6 +28,7 @@ class CLITests(unittest.TestCase):
                 "observe",
                 "predict",
                 "label",
+                "label-scene",
                 "build-dataset",
                 "evaluate-candidate",
                 "publish-candidate",

@@ -311,6 +311,16 @@ def _label_command(args: argparse.Namespace) -> int:
     )
 
 
+def _label_scene_command(args: argparse.Namespace) -> int:
+    try:
+        from . import scene_gui
+    except ImportError as exc:  # tkinter is a desktop dependency
+        raise RuntimeError(f"the scene labeler needs tkinter and a display: {exc}") from exc
+    return scene_gui.run(
+        reviewer=args.reviewer, camera_id=args.camera, folder=args.folder, root=args.root, registry_path=args.registry
+    )
+
+
 def _build_dataset_command(args: argparse.Namespace) -> int:
     from .bundle import BundleError, build_bundle, verify_bundle
 
@@ -567,6 +577,16 @@ def build_parser() -> argparse.ArgumentParser:
     label.add_argument("--registry", help="Reviewed registry bundle")
     label.add_argument("--root", help="vision/ root")
     label.set_defaults(handler=_label_command)
+
+    label_scene = commands.add_parser(
+        "label-scene", help="Desktop tool: draw a box around each skier (and snowcat, debris) on whole frames"
+    )
+    label_scene.add_argument("--reviewer", required=True, help="Your name; recorded as reviewed_by on every confirmed frame")
+    label_scene.add_argument("--camera", help="Camera id (default: first in the registry)")
+    label_scene.add_argument("--folder", help="Frame folder (default: raw/<resort>/<camera>)")
+    label_scene.add_argument("--registry", help="Reviewed registry bundle")
+    label_scene.add_argument("--root", help="vision/ root")
+    label_scene.set_defaults(handler=_label_scene_command)
 
     dataset = commands.add_parser("build-dataset", help="Stage 4: chronological, event-grouped bundle zip for Colab")
     dataset.add_argument("--verify", help="Verify an existing bundle zip instead of building")
