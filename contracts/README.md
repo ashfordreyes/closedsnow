@@ -5,6 +5,7 @@ JSON Schemas for the files and messages that cross component boundaries (ADR-003
 | Schema | Producer | Consumer | Where it lives |
 | --- | --- | --- | --- |
 | `webcam-observation.v1.schema.json` | `vision/` (`snowmaking predict`, `run-local`) | `api/` (the guide's `check_webcam` tool, a follow-up) | `<vision data root>/observations/latest.json`, mounted read-only into the guide |
+| `webcam-observation.v2.schema.json` | `vision/` (`snowmaking predict`, `run-local`) | `api/` (the guide's `check_webcam` tool) | `<vision data root>/observations/latest.json`, mounted read-only into the guide |
 
 Rules:
 

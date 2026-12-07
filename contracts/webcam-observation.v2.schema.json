@@ -1,0 +1,330 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://closedsnow.invalid/contracts/webcam-observation.v2.schema.json",
+  "title": "ClosedSnow webcam observations (latest per camera)",
+  "description": "Written by vision/ to <data root>/observations/latest.json after each predict run. Read by the guide's check_webcam tool. v2 = v1 plus an optional per-camera 'scene' result from the whole-frame scene model (ADR-0041); plume labels stay in 'labels' keyed by ROI. A change by the producer needs a new schema version (contracts/README.md).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "generated_at",
+    "cameras"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 2
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "UTC time this file was written."
+    },
+    "cameras": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/camera"
+      }
+    }
+  },
+  "$defs": {
+    "camera": {
+      "type": "object",
+      "required": [
+        "resort",
+        "camera",
+        "captured_at",
+        "image_path",
+        "available",
+        "reason",
+        "model_id",
+        "labels",
+        "summary"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "resort": {
+          "type": "string",
+          "minLength": 1
+        },
+        "camera": {
+          "type": "string",
+          "minLength": 1
+        },
+        "captured_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "UTC time of the frame."
+        },
+        "image_path": {
+          "type": "string",
+          "description": "Frame path relative to the vision data root, never absolute and never containing '..'.",
+          "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+        },
+        "available": {
+          "type": "boolean",
+          "description": "False when no promoted model produced labels for this frame."
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why available is false (for example 'no promoted model'); null when available."
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "labels": {
+          "type": "array",
+          "description": "One entry per ROI. Empty when available is false.",
+          "items": {
+            "type": "object",
+            "required": [
+              "roi",
+              "label",
+              "confidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "roi": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "enum": [
+                  "snowmaking",
+                  "no_snowmaking",
+                  "snow_in_frame",
+                  "obscured",
+                  "lens_covered"
+                ]
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "One quotable line, for example: Massanutten webcam, 9:40 AM: snowmaking on (confidence 0.93)."
+        },
+        "scene": {
+          "$ref": "#/$defs/scene"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "available": {
+                "const": true
+              }
+            },
+            "required": [
+              "available"
+            ]
+          },
+          "then": {
+            "properties": {
+              "model_id": {
+                "type": "string"
+              },
+              "labels": {
+                "minItems": 1
+              },
+              "reason": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "labels": {
+                "maxItems": 0
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scene": {
+      "type": "object",
+      "description": "Whole-frame scene model result. Independent of the plume labels: 'available' here says whether a promoted scene model produced this result.",
+      "required": [
+        "available",
+        "reason",
+        "model_id",
+        "image_width",
+        "image_height",
+        "attributes",
+        "detections",
+        "counts"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "available": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why available is false (for example 'no promoted scene model'); null when available."
+        },
+        "model_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "image_width": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Width of the frame the boxes refer to, in pixels."
+        },
+        "image_height": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attributes": {
+          "type": "array",
+          "description": "Frame-level readings (Stage A).",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "value",
+              "confidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "enum": [
+                  "bare_ground",
+                  "natural_snow_cover",
+                  "snowcat_present",
+                  "debris_present"
+                ]
+              },
+              "value": {
+                "enum": [
+                  "none",
+                  "some",
+                  "lots",
+                  "patchy",
+                  "full",
+                  "present",
+                  "absent",
+                  "unknown"
+                ]
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "detections": {
+          "type": "array",
+          "description": "Boxes in frame pixels, [x1, y1, x2, y2] (Stage B).",
+          "items": {
+            "type": "object",
+            "required": [
+              "class",
+              "box",
+              "confidence"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "class": {
+                "enum": [
+                  "skier",
+                  "snowcat",
+                  "debris"
+                ]
+              },
+              "box": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "counts": {
+          "type": "object",
+          "description": "Detections per class above the model's confidence threshold, for example {\"skier\": 12}. A count of 0 is a reading, not a missing value.",
+          "propertyNames": {
+            "enum": [
+              "skier",
+              "snowcat",
+              "debris"
+            ]
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "if": {
+        "properties": {
+          "available": {
+            "const": true
+          }
+        },
+        "required": [
+          "available"
+        ]
+      },
+      "then": {
+        "properties": {
+          "model_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "null"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "reason": {
+            "type": "string"
+          },
+          "attributes": {
+            "maxItems": 0
+          },
+          "detections": {
+            "maxItems": 0
+          },
+          "counts": {
+            "maxProperties": 0
+          }
+        }
+      }
+    }
+  }
+}
