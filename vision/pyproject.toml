@@ -1,0 +1,43 @@
+[project]
+name = "closedsnow-vision"
+version = "0.2.0"
+description = "ClosedSnow vision: staged webcam snowmaking pipeline (capture, preprocess, label, dataset, train, evaluate, predict)"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "Pillow>=10.4.0",
+]
+
+[project.optional-dependencies]
+ocr = [
+    "numpy>=1.26.0",
+    "opencv-python-headless>=4.9.0",
+    "pytesseract>=0.3.10",
+]
+ml = [
+    "numpy>=1.26.0",
+    "tensorflow==2.20.*",
+]
+label = []
+dev = [
+    "pytest>=8",
+    "jsonschema>=4.22",
+]
+
+[project.scripts]
+snowmaking = "snowmaking.cli:main"
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["snowmaking*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = ["ml: needs the TensorFlow extra"]

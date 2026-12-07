@@ -42,3 +42,40 @@ __pycache__/
 
 # Guide harness turn log (tokens, cost, tool calls)
 /api/guide-log.sqlite3
+
+# --- vision/ (ADR-0038): generated data never goes in git ---
+/vision/data/
+/vision/.venv/
+/vision/*.egg-info/
+/vision/src/*.egg-info/
+/vision/.ipynb_checkpoints/
+*.h5
+*.keras
+*.onnx
+*.pt
+*.pth
+*.pb
+*.npz
+*.npy
+*.mp4
+*.mov
+/vision/**/*.jpg
+/vision/**/*.jpeg
+/vision/**/*.png
+!/vision/tests/fixtures/**
+
+# --- Python caches and build output, all components ---
+.pytest_cache/
+*.egg-info/
+*.pyc
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*Zone.Identifier
+
+# --- web/ ---
+/web/.env.local
+
+# --- Podman / deploy: secrets are created on the host, never in the repo ---
+/deploy/*.env
+/deploy/secrets/

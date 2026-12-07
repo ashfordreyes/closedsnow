@@ -23,7 +23,7 @@ Why wet-bulb: snowmaking depends on wet-bulb temperature, not dry-bulb. Guns gen
 | Station location and elevation | Base station (device `001D0A718C3C`): 38.39829 N, 78.761521 W, 618 m (2,028 ft) per WeatherSTEM; USGS terrain 2,032 ft. Mountaintop Temp/Hum sensor (device `001D0A719797`, channel 4): 38.3927067 N, 78.7690956 W, about 862 m (2,829 ft) from USGS terrain at those coordinates (WeatherSTEM gives no elevation; mounting height not included). Peak is about 0.9 km from the base and about 244 m higher. The peak sensor measures only temperature and humidity (no pressure, wind or rain) and was 12.7 days stale on 2026-11-26 | station page config, USGS EPQS 2026-11-26 |
 | Timestamp timezone | Looks like fixed UTC-5 (EST, no daylight saving). In 202526 the solar-energy-weighted time of day is about 12.2 h from March to October and 11.6-11.75 h from December to February. A DST-observing local clock would put the summer value near 13.2 h. Inferred from solar data, not documented; confirm in stage 2 against sunrise times | measured in `datasets/202526.json` |
 | Nearby IEM stations for context | Distances are from the rough resort coordinates above. Elevations are valley-floor, far below the resort. KSHD Staunton/Shenandoah Valley (12.8 mi, 366 m, archive since 1972); VBW Bridgewater (11.8 mi, 349 m, since 2016); 8W2 New Market (17.1 mi, 290 m, since 2014); LUA Luray (22.3 mi, 275 m, since 2011); W13 Waynesboro (25.3 mi, 431 m, since 2014). KCHO is deliberately not used. Read from the IEM VA_ASOS network metadata on 2026-11-23 | measured from IEM metadata, **[verify]** coordinates |
-| Historical weather file | `snowmaking-analysis-v2` references `dataset/massanutten-historical-weather-data.csv`, but it is not in the tree. Its station, units, elevation and timezone are undocumented | `snowmaking-analysis-v2/README.md`, `docs/migration.md` |
+| Historical weather file | `vision/` (was `snowmaking-analysis-v2`) references a historical weather CSV (`<data root>/weather/massanutten-historical-weather-data.csv`), but it is not in the tree. Its station, units, elevation and timezone are undocumented | `vision/README.md`, `vision/docs/migration.md` |
 
 ## Open questions for you
 
@@ -41,7 +41,7 @@ Why wet-bulb: snowmaking depends on wet-bulb temperature, not dry-bulb. Guns gen
 | Site | Massanutten Resort (supersedes KCHO) | ADR-0011 |
 | Layout | `forecast/` (and later `vision/`, `api/`, `web/`, `contracts/`), each with its own dependency manifest | ADR-0005 |
 | Weather code location | `forecast/`, created when stage 2 starts | ADR-0004 |
-| snowmaking-analysis-v2 | Absorbed into this repo | ADR-0009 |
+| snowmaking-analysis-v2 | Absorbed into this repo, now `vision/` (ADR-0009 superseded by ADR-0038) | ADR-0038 |
 
 ## Still proposed (change any of these when you give the go)
 
@@ -108,7 +108,7 @@ Each stage ends with a stop for your review. Any download over about 5 GB needs 
 
 ## Not blocking, for later
 
-- Camera-based snowmaking detection (the original purpose of `snowmaking-analysis-v2/`). It could later provide labels for "guns running", which would tie this model to real decisions. It needs the image archive and camera geometry.
-- Frontend choice, decided around stage 7. If you consider Open WebUI, read its license first.
-- Reconcile `snowmaking-analysis-v2/` with the root rules (its own AGENTS.md, CLAUDE.md, prompt logs and CI) (ADR-0009).
+- Camera-based snowmaking detection (the original purpose of `vision/`, ADR-0038). It could later provide labels for "guns running", which would tie this model to real decisions. It needs the image archive and camera geometry.
+- Frontend choice: decided, a custom React chat page in `web/` (ADR-0031, ADR-0032). Open WebUI was dropped.
+- Done: `vision/` follows the root rules; its nested rules, logs and CI were removed (ADR-0036, ADR-0040).
 - Draft PR ashfordreyes/closedsnow#1 is waiting for your review.

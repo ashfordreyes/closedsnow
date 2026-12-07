@@ -1,0 +1,7 @@
+# ADR-0039: Self-host with rootless Podman and Quadlet, a Caddy gateway and Cloudflare Tunnel
+- Date: 2026-12-07
+- Status: accepted
+- Context: ADR-0019 chose the home PC behind Cloudflare but stopped there. Sign-in is Firebase (ADR-0026), which corrects ADR-0019's "no third-party login". ADR-0026's claim that tropopoint already used Identity Platform was false in the code.
+- Decision: Everything runs on the home PC in rootless Podman containers managed by systemd Quadlet files (`deploy/`): `closedsnow-gateway` (Caddy: built web app, `/api/*` to the guide, `/v1/*` to radar with `x-radar-api-secret` added server-side, security headers), `closedsnow-guide`, `closedsnow-radar`, `closedsnow-tunnel` (cloudflared, outbound only), and a vision timer (capture then observe, off by default). Secrets are Podman secrets. Containers run non-root, read-only, no capabilities. Deploys are manual and pull-based: `git pull && closedsnow deploy`. A backup script and timer for R2 exist but stay disabled until credentials are added. The server OS is not chosen; the plan targets any systemd Linux with Podman 5.x.
+- Alternatives: Docker Compose (root daemon); plain systemd with venvs (weak isolation); a GCP VM or Cloud Run (costs money; the user wants it cheap).
+- Consequences: The Containerfiles and Quadlets were written without Podman available, so they are unbuilt and unchecked against Fedora 44's Podman. Image builds in CI and `podman auto-update` are follow-ups. Supersedes ADR-0019.

@@ -7,21 +7,19 @@ mkdir -p ~/.local/bin
 ln -s "$PWD/bin/closedsnow" ~/.local/bin/closedsnow
 ```
 
-Install the web dependencies with `cd new-web && npm install`. To set up Storm Watch, run the following from the repository root.
+Install the web dependencies with `cd web && npm install`. Each Python component has its own uv environment (ADR-0037). To set up Storm Watch and the checks, run the following from the repository root.
 
 ```bash
-cd tropopoint/backend
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -e .
-pip install pytest
+(cd radar && uv sync)
+(cd api && uv sync --extra test)
+(cd vision && uv sync --extra dev)
 ```
 
 - `closedsnow start dev` runs the web dev server on port 5173, radar on port 8000, and the mock guide on port 8100. Ctrl-C stops the services it started. `start prod` builds the web app and runs its preview on port 4173. Use `--no-radar` to run chat without the radar environment.
 - `closedsnow chat "Is it cold enough to make snow at Massanutten tonight?"` streams a response directly from the guide. Add `--raw` to see the SSE lines or `--history file.json` to send earlier messages as a JSON array of `role` and `content` objects. Use `--token` or `CLOSEDSNOW_TOKEN` when the guide requires a Firebase ID token.
-- `closedsnow check` runs the web build and tests, available radar tests and smoke check, and the guide contract checks. The table gives a reason for each skip.
+- `closedsnow check` runs the web build and tests, the radar tests and smoke check, the guide contract checks, the `api/`, `vision/` (base and `ml`) and `forecast/` tests, and a validity check of every `contracts/*.schema.json`. The table gives a reason for each skip.
 
-The launcher reads `new-web/.env` and `new-web/.env.local`, with the shell taking precedence. Radar also reads `tropopoint/backend/.env`.
+The launcher reads `web/.env` and `web/.env.local`, with the shell taking precedence. Radar also reads `radar/.env`.
 
 | Variable | Purpose |
 | --- | --- |

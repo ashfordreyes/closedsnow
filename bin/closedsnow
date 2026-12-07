@@ -21,8 +21,8 @@ from urllib.parse import urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent.parent
-BACKEND = ROOT / "tropopoint" / "backend"
-FRONTEND = ROOT / "new-web"
+BACKEND = ROOT / "radar"
+FRONTEND = ROOT / "web"
 BACKEND_PYTHON = BACKEND / ".venv/bin/python"
 UVICORN = BACKEND / ".venv/bin/uvicorn"
 MOCK = ROOT / "bin/mock_guide.py"
@@ -31,9 +31,9 @@ GUIDE_PORT = 8100
 RADAR_URL = f"http://127.0.0.1:{RADAR_PORT}"
 GUIDE_URL = f"http://127.0.0.1:{GUIDE_PORT}"
 CHAT_PATH = "/api/v1/chat/completions"
-BACKEND_SETUP = "cd tropopoint/backend && python3 -m venv .venv && . .venv/bin/activate && pip install -e ."
-FRONTEND_SETUP = "cd new-web && npm install"
-PYTEST_SETUP = "tropopoint/backend/.venv/bin/python -m pip install pytest"
+BACKEND_SETUP = "cd radar && uv sync"
+FRONTEND_SETUP = "cd web && npm install"
+PYTEST_SETUP = "cd radar && uv sync   # the dev group installs pytest"
 BUFFER_LINES = 500
 FRAME_INTERVAL = 0.1
 TERM_GRACE = 5.0
@@ -611,6 +611,19 @@ def guide_contract(env, report):
             service.stop()
 
 
+def contracts_check(report):
+    """Every contracts/*.schema.json must be a valid JSON Schema (needs jsonschema from vision's venv)."""
+    folder = ROOT / "contracts"
+    schemas = sorted(folder.glob("*.schema.json")) if folder.is_dir() else []
+    verify(schemas, "contracts/ has no *.schema.json files.")
+    python = ROOT / "vision/.venv/bin/python"
+    verify(python.is_file(), "vision venv missing. Run: cd vision && uv sync --extra dev")
+    code = ("import json,sys\nfrom jsonschema.validators import validator_for\n"
+            "for p in sys.argv[1:]:\n    s=json.load(open(p)); validator_for(s).check_schema(s)\n")
+    verify(run_child("contracts", [str(python), "-c", code, *map(str, schemas)], ROOT, os.environ.copy()) == 0,
+           "A contract schema is not valid JSON Schema.")
+
+
 def check(env):
     results = []
 
@@ -631,34 +644,151 @@ def check(env):
     backend = radar_env()
     run("web build", lambda: command("web build", ["npm", "run", "build"], FRONTEND, env))
     run("web tests", lambda: command("web tests", ["npm", "test"], FRONTEND, env))
-    if not BACKEND_PYTHON.is_file():
-        report("radar tests", "SKIP", f"venv missing. Run {BACKEND_SETUP} then {PYTEST_SETUP}")
-    elif run_child("pytest probe", [str(BACKEND_PYTHON), "-c",
-                   "from importlib.util import find_spec; raise SystemExit(find_spec('pytest') is None)"],
-                   BACKEND, backend):
-        report("radar tests", "SKIP", f"pytest missing. Run {PYTEST_SETUP}")
-    else:
-        run("radar tests", lambda: command("radar tests", [str(BACKEND_PYTHON), "-m", "pytest", "-q"],
-                                          BACKEND, backend))
+
+    def component_tests(name, folder, settings, extra_probe=None, missing_note=None):
+        """Run a component's pytest from its own uv venv, or SKIP with the reason."""
+        python = folder / ".venv/bin/python"
+        if not folder.is_dir():
+            report(name, "SKIP", f"{folder.name}/ not found")
+        elif not (folder / "tests").is_dir() or not any((folder / "tests").rglob("test_*.py")):
+            report(name, "SKIP", "no tests yet")
+        elif not python.is_file():
+            report(name, "SKIP", f"venv missing. Run: cd {folder.name} && uv sync")
+        elif run_child(f"{name} probe", [str(python), "-c",
+                       "from importlib.util import find_spec; raise SystemExit(find_spec('pytest') is None)"],
+                       folder, settings):
+            report(name, "SKIP", f"pytest missing. Run: cd {folder.name} && uv sync")
+        elif extra_probe and run_child(f"{name} probe", [str(python), "-c", extra_probe], folder, settings):
+            report(name, "SKIP", missing_note)
+        else:
+            args = [str(python), "-m", "pytest", "-q"]
+            if name == "vision ml":
+                args += ["-m", "ml"]
+            elif name == "vision":
+                args += ["-m", "not ml"]
+            run(name, lambda: command(name, args, folder, settings))
+
+    component_tests("radar tests", BACKEND, backend)
     if UVICORN.is_file():
         run("radar smoke", lambda: radar_smoke(backend))
     else:
         report("radar smoke", "SKIP", f"uvicorn missing. Run {BACKEND_SETUP}")
     run("guide contract", lambda: guide_contract(env, report))
-    api = ROOT / "api"
-    if not api.is_dir():
-        report("api/", "SKIP", "api/ not built yet")
-    elif (api / "tests").is_dir() and any((api / "tests").rglob("test_*.py")):
-        python = api / ".venv/bin/python"
-        run("api/", lambda: command("api/", [str(python) if python.is_file() else sys.executable,
-                                           "-m", "pytest", "-q"], api, env))
-    else:
-        report("api/", "SKIP", "api/ has no pytest suite")
+    component_tests("api/", ROOT / "api", env)
+    component_tests("vision", ROOT / "vision", env)
+    component_tests("vision ml", ROOT / "vision", env,
+                    "from importlib.util import find_spec; raise SystemExit(find_spec('tensorflow') is None)",
+                    "the ml extra is not installed. Run: cd vision && uv sync --extra ml")
+    component_tests("forecast", ROOT / "forecast", env)
+    run("contracts", lambda: contracts_check(report))
     width = max(len(name) for name, _, _ in results)
     print(f"\n{'Check':<{width}}  Result  Detail")
     for name, status, detail in results:
         print(f"{name:<{width}}  {status:<6}  {detail}")
     return int(any(status == "FAIL" for _, status, _ in results))
+
+
+# --- deploy (ADR-0039): build changed images, install Quadlets, restart, wait for health ---------------
+IMAGES = {
+    # image name: (Containerfile, watched paths, systemd unit restarted when it changes or None)
+    "closedsnow-guide": ("api/Containerfile", ["api"], "closedsnow-guide.service"),
+    "closedsnow-radar": ("radar/Containerfile", ["radar"], "closedsnow-radar.service"),
+    "closedsnow-gateway": ("deploy/gateway/Containerfile", ["web", "deploy/gateway"], "closedsnow-gateway.service"),
+    "closedsnow-vision": ("vision/Containerfile", ["vision", "contracts"], None),  # runs from timers
+}
+SERVICES = ["closedsnow-radar.service", "closedsnow-guide.service", "closedsnow-gateway.service", "closedsnow-tunnel.service"]
+HEALTH_CONTAINERS = ["closedsnow-radar", "closedsnow-guide", "closedsnow-gateway"]
+DEPLOY_STATE = Path(os.environ.get("XDG_STATE_HOME", Path.home() / ".local/state")) / "closedsnow/deployed.json"
+QUADLET_DIR = Path.home() / ".config/containers/systemd"
+SYSTEMD_USER_DIR = Path.home() / ".config/systemd/user"
+VITE_BUILD_ARGS = ("VITE_FIREBASE_API_KEY", "VITE_FIREBASE_AUTH_DOMAIN", "VITE_FIREBASE_PROJECT_ID", "VITE_FIREBASE_APP_ID")
+
+
+def git_tree(paths):
+    """A fingerprint of the committed content of these folders (what a build would use)."""
+    parts = []
+    for path in paths:
+        out = subprocess.run(["git", "rev-parse", f"HEAD:{path}"], cwd=ROOT, capture_output=True, text=True, check=False)
+        parts.append(out.stdout.strip() or "missing")
+    return ":".join(parts)
+
+
+def deploy(args, env):
+    dry = args.dry_run
+    state = json.loads(DEPLOY_STATE.read_text()) if DEPLOY_STATE.is_file() else {}
+    dirty = subprocess.run(["git", "status", "--porcelain", "--", *{p for v in IMAGES.values() for p in v[1]},
+                            "deploy/quadlet", "deploy/systemd"], cwd=ROOT, capture_output=True, text=True, check=False).stdout.strip()
+    if dirty:
+        print("Note: uncommitted changes in deployed folders; builds use the working tree, change detection uses commits.")
+    if not dry:
+        for tool in ("podman", "systemctl"):
+            verify(shutil.which(tool), f"{tool} is not installed. See deploy/README.md.")
+    web_env_values = {**parse_dotenv(FRONTEND / ".env"), **parse_dotenv(FRONTEND / ".env.local")}
+    web_env_values.update({k: os.environ[k] for k in VITE_BUILD_ARGS if k in os.environ})
+
+    def do(description, command, check_exit=True):
+        shown = " ".join(command)
+        print(f"{'would run' if dry else 'run'}: {redact(shown)}")
+        if dry:
+            return 0
+        code = subprocess.run(command, cwd=ROOT).returncode
+        verify(code == 0 or not check_exit, f"{description} failed (exit {code}).")
+        return code
+
+    changed = []
+    for name, (containerfile, watched, unit) in IMAGES.items():
+        fingerprint = git_tree(watched)
+        if args.all or state.get(name) != fingerprint:
+            changed.append(name)
+            command = ["podman", "build", "-f", containerfile, "-t", f"localhost/{name}:latest"]
+            if name == "closedsnow-gateway":
+                command += [f"--build-arg={k}={web_env_values[k]}" for k in VITE_BUILD_ARGS if web_env_values.get(k)]
+            do(f"build {name}", command + ["."])
+            state[name] = fingerprint
+        else:
+            print(f"unchanged: {name}")
+
+    quadlet_fp = git_tree(["deploy/quadlet", "deploy/systemd"])
+    quadlets_changed = args.all or state.get("quadlets") != quadlet_fp
+    if quadlets_changed:
+        print(f"{'would install' if dry else 'install'}: deploy/quadlet/* -> {QUADLET_DIR}, deploy/systemd/* -> {SYSTEMD_USER_DIR}")
+        if not dry:
+            QUADLET_DIR.mkdir(parents=True, exist_ok=True)
+            SYSTEMD_USER_DIR.mkdir(parents=True, exist_ok=True)
+            for source in (ROOT / "deploy/quadlet").iterdir():
+                shutil.copy2(source, QUADLET_DIR / source.name)
+            for source in (ROOT / "deploy/systemd").iterdir():
+                shutil.copy2(source, SYSTEMD_USER_DIR / source.name)
+        state["quadlets"] = quadlet_fp
+    do("daemon-reload", ["systemctl", "--user", "daemon-reload"])
+
+    restart = set(SERVICES) if quadlets_changed else {IMAGES[n][2] for n in changed if IMAGES[n][2]}
+    for unit in SERVICES:
+        verb = "restart" if unit in restart else "start"  # start is a no-op for a running unit
+        do(f"{verb} {unit}", ["systemctl", "--user", verb, unit])
+    print("The vision timer and the backup timer are NOT enabled by this command (see deploy/README.md).")
+
+    rows = []
+    if not dry:
+        deadline = time.time() + 120
+        pending = set(HEALTH_CONTAINERS)
+        while pending and time.time() < deadline:
+            for name in sorted(pending):
+                if subprocess.run(["podman", "healthcheck", "run", name], capture_output=True).returncode == 0:
+                    pending.discard(name)
+            if pending:
+                time.sleep(3)
+        for name in HEALTH_CONTAINERS:
+            rows.append((name, "healthy" if name not in pending else "UNHEALTHY"))
+        DEPLOY_STATE.parent.mkdir(parents=True, exist_ok=True)
+        DEPLOY_STATE.write_text(json.dumps(state, indent=2))
+    else:
+        rows = [(name, "(dry run)") for name in HEALTH_CONTAINERS]
+    width = max(len(name) for name, _ in rows)
+    print(f"\n{'Unit':<{width}}  Health")
+    for name, status in rows:
+        print(f"{name:<{width}}  {status}")
+    return int(any(status == "UNHEALTHY" for _, status in rows))
 
 
 class Interrupted(BaseException):
@@ -692,6 +822,9 @@ def main(argv=None):
     terminal.add_argument("--raw", action="store_true")
     terminal.add_argument("--history", type=Path)
     commands.add_parser("check", help="run builds, tests and contract checks")
+    ship = commands.add_parser("deploy", help="build changed images and restart the home-server units (never runs git pull)")
+    ship.add_argument("--all", action="store_true", help="rebuild everything and reinstall the Quadlets")
+    ship.add_argument("--dry-run", action="store_true", help="print the plan and change nothing")
     args = parser.parse_args(argv)
     install_signal_handlers()
     try:
@@ -705,6 +838,8 @@ def main(argv=None):
             return start(args, env)
         if args.command == "chat":
             return chat(args, env)
+        if args.command == "deploy":
+            return deploy(args, env)
         return check(env)
     except Interrupted:
         return 130

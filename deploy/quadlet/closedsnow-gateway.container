@@ -1,0 +1,28 @@
+[Unit]
+Description=ClosedSnow gateway (Caddy: web, /api, /v1)
+After=closedsnow-guide.service closedsnow-radar.service
+Wants=closedsnow-guide.service closedsnow-radar.service
+
+[Container]
+Image=localhost/closedsnow-gateway:latest
+ContainerName=closedsnow-gateway
+Network=closedsnow.network
+# Loopback only. The tunnel reaches it over the container network; nothing else can.
+PublishPort=127.0.0.1:8080:8080
+Secret=radar-api-secret,type=env,target=RADAR_API_SECRET
+ReadOnly=true
+Tmpfs=/tmp
+Tmpfs=/config
+Tmpfs=/data
+NoNewPrivileges=true
+DropCapability=ALL
+HealthCmd=wget -q -O /dev/null http://127.0.0.1:8080/
+HealthInterval=30s
+HealthRetries=3
+
+[Service]
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

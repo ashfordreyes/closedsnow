@@ -2,6 +2,8 @@
 
 Project: closedsnow. Read this file at the start of every session. These rules are mandatory.
 
+Component map: `docs/architecture.md` (one folder per component, ADR-0036).
+
 ## Files you maintain
 
 | Path | Purpose | Write mode |

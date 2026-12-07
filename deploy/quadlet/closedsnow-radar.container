@@ -1,0 +1,27 @@
+[Unit]
+Description=ClosedSnow radar tile server
+After=network-online.target
+
+[Container]
+Image=localhost/closedsnow-radar:latest
+ContainerName=closedsnow-radar
+Network=closedsnow.network
+Secret=radar-api-secret,type=env,target=RADAR_API_SECRET
+EnvironmentFile=%h/.config/closedsnow/deploy.env
+Volume=closedsnow-radar-cache.volume:/cache:Z
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+HealthCmd=python -c "import os,urllib.request as u;u.urlopen(u.Request('http://127.0.0.1:8000/healthz',headers={'x-radar-api-secret':os.environ['RADAR_API_SECRET']}),timeout=4)"
+HealthInterval=30s
+HealthStartPeriod=20s
+HealthRetries=3
+
+[Service]
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+
+[Install]
+WantedBy=default.target
