@@ -79,3 +79,4 @@ Thumbs.db
 # --- Podman / deploy: secrets are created on the host, never in the repo ---
 /deploy/*.env
 /deploy/secrets/
+.next/
