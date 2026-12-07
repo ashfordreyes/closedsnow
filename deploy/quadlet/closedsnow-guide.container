@@ -1,0 +1,30 @@
+[Unit]
+Description=ClosedSnow guide harness
+After=network-online.target
+
+[Container]
+Image=localhost/closedsnow-guide:latest
+ContainerName=closedsnow-guide
+Network=closedsnow.network
+EnvironmentFile=%h/.config/closedsnow/deploy.env
+# Never set GUIDE_ALLOW_ANONYMOUS here (ADR-0035): production requires a verified Firebase token.
+Environment=GUIDE_MODEL=anthropic:claude-sonnet-5-5
+Secret=guide-anthropic-key,type=env,target=ANTHROPIC_API_KEY
+Volume=closedsnow-guide-data.volume:/data/guide:Z
+Volume=/srv/closedsnow/datasets:/data/datasets:ro,Z
+Volume=/srv/closedsnow/vision/observations:/data/vision-observations:ro,Z
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+HealthCmd=python -c "import urllib.request as u;u.urlopen('http://127.0.0.1:8100/healthz',timeout=4)"
+HealthInterval=30s
+HealthStartPeriod=20s
+HealthRetries=3
+
+[Service]
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

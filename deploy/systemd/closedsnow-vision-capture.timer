@@ -1,0 +1,11 @@
+[Unit]
+Description=ClosedSnow vision: every 15 minutes (daylight only is decided by the registry)
+
+[Timer]
+OnCalendar=*:00/15
+AccuracySec=1min
+Persistent=false
+Unit=closedsnow-vision-capture.service
+
+[Install]
+WantedBy=timers.target

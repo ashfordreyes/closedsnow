@@ -1,0 +1,35 @@
+name: vision
+
+on:
+  push:
+    branches: [main]
+    paths: ['vision/**', 'contracts/**', '.github/workflows/vision.yml']
+  pull_request:
+    paths: ['vision/**', 'contracts/**', '.github/workflows/vision.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  base:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install base + dev (locked)
+        working-directory: vision
+        run: uv sync --locked --extra dev
+      - name: Test (ML tests are skipped without TensorFlow)
+        working-directory: vision
+        run: uv run --no-sync pytest -q -m "not ml"
+  ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install base + dev + ml (locked)
+        working-directory: vision
+        run: uv sync --locked --extra dev --extra ml
+      - name: Test (only the ML tests)
+        working-directory: vision
+        run: uv run --no-sync pytest -q -m ml

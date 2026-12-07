@@ -1,0 +1,7 @@
+[Unit]
+Description=ClosedSnow backup to Cloudflare R2
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/closedsnow/backup.env
+ExecStart=%h/closedsnow/deploy/backup/closedsnow-backup.sh

@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "version": "massanutten_v1",
+  "resorts": [
+    {
+      "resort_id": "massanutten",
+      "name": "Massanutten Resort",
+      "timezone": "America/New_York",
+      "station_ids": [
+        "001D0A718C3C"
+      ],
+      "latitude": 38.39829,
+      "longitude": -78.761521
+    }
+  ],
+  "cameras": [
+    {
+      "camera_id": "massanutten_webcam",
+      "resort_id": "massanutten",
+      "active_view_id": "massanutten_webcam_view_v1",
+      "views": [
+        {
+          "camera_view_id": "massanutten_webcam_view_v1",
+          "image_width": 1920,
+          "image_height": 1080,
+          "rois": [
+            {
+              "roi_id": "massanutten_view_v1_area1",
+              "name": "area1",
+              "x1": 340,
+              "y1": 396,
+              "x2": 581,
+              "y2": 483,
+              "terrain_zone_ids": [
+                "massanutten_terrain_area1"
+              ]
+            },
+            {
+              "roi_id": "massanutten_view_v1_area2",
+              "name": "area2",
+              "x1": 1276,
+              "y1": 570,
+              "x2": 1389,
+              "y2": 618,
+              "terrain_zone_ids": [
+                "massanutten_terrain_area2"
+              ]
+            },
+            {
+              "roi_id": "massanutten_view_v1_area3",
+              "name": "area3",
+              "x1": 333,
+              "y1": 777,
+              "x2": 427,
+              "y2": 844,
+              "terrain_zone_ids": [
+                "massanutten_terrain_area3"
+              ]
+            },
+            {
+              "roi_id": "massanutten_view_v1_area22",
+              "name": "area22",
+              "x1": 1256,
+              "y1": 584,
+              "x2": 1389,
+              "y2": 650,
+              "terrain_zone_ids": [
+                "massanutten_terrain_area22"
+              ]
+            }
+          ],
+          "active_models": {}
+        }
+      ],
+      "capture": {
+        "snapshot_url": null,
+        "interval_minutes": 15,
+        "min_sun_elevation_deg": 5.0,
+        "daylight_only": true,
+        "timeout_seconds": 20.0
+      }
+    }
+  ],
+  "prefix_mappings": []
+}

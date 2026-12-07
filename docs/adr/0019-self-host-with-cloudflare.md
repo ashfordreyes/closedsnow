@@ -1,6 +1,6 @@
 # ADR-0019: Self-host on the home PC behind Cloudflare
 - Date: 2026-12-01
-- Status: accepted
+- Status: superseded by ADR-0039
 - Context: The user has a PC that can run the website, the API and the model, and is comfortable with any cloud provider. A home server needs a domain, TLS, protection for the home IP, and off-site backups, and may sit behind CGNAT or an ISP that blocks ports 80 and 443.
 - Decision: Run the website, API, model and SQLite database on the home PC. Use Cloudflare as the single cloud provider for: domain registration and DNS, Cloudflare Tunnel (outbound connection, so no port forwarding and the home IP stays hidden), TLS and CDN caching for the static site, and R2 for off-site database backups. Accounts, sessions and API keys are our own code and database; no third-party login.
 - Alternatives: A VPS (Hetzner, etc.) for everything: simpler uptime, but costs monthly and does not use the PC we already have. AWS or GCP: covers everything, but far more setup for a one-person project. Port forwarding with Caddy and dynamic DNS: no cloud account needed, but exposes the home IP and fails behind CGNAT.

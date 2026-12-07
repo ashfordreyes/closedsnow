@@ -1,0 +1,18 @@
+[Unit]
+Description=ClosedSnow vision: checks, predict (promoted model or none), write observations/latest.json
+
+[Container]
+Image=localhost/closedsnow-vision:latest
+ContainerName=closedsnow-vision-observe
+Network=none
+Volume=/srv/closedsnow/vision:/data:Z
+Volume=%h/.config/closedsnow:/config:ro,Z
+Exec=observe --registry /config/registry.v1.json
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300

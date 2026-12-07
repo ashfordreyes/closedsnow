@@ -1,0 +1,20 @@
+[Unit]
+Description=ClosedSnow vision: capture one frame per camera
+# Runs the observe step only if capture succeeded.
+OnSuccess=closedsnow-vision-observe.service
+
+[Container]
+Image=localhost/closedsnow-vision:latest
+ContainerName=closedsnow-vision-capture
+Network=closedsnow.network
+Volume=/srv/closedsnow/vision:/data:Z
+Volume=%h/.config/closedsnow:/config:ro,Z
+Exec=capture --once --registry /config/registry.v1.json
+ReadOnly=true
+Tmpfs=/tmp
+NoNewPrivileges=true
+DropCapability=ALL
+
+[Service]
+Type=oneshot
+TimeoutStartSec=120

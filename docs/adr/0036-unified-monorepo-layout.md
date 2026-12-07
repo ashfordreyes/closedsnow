@@ -1,0 +1,7 @@
+# ADR-0036: Unified monorepo layout
+- Date: 2026-12-07
+- Status: accepted
+- Context: The repo absorbed two other projects (`tropopoint`, `snowmaking-analysis-v2`) and replaced its web app twice. It had three frontends, nested agent rules and logs, and no clear component boundaries.
+- Decision: One repo, one folder per component at the root, each with its own manifest, lockfile, tests and container image: `web/` (was `new-web/`), `api/`, `radar/` (was `tropopoint/backend`), `vision/` (was `snowmaking-analysis-v2`), `forecast/`. Plus `contracts/` (JSON Schemas), `deploy/`, `bin/`, `docs/`. No component imports another's code; they talk over HTTP or through files whose shape is a schema in `contracts/`. Deleted: `old-web-exists-for-docs/`, the Next.js `tropopoint/frontend/`, `bin/tropopoint`, and nested AGENTS/CLAUDE files, changelogs, TODOs, roadmaps and logs (history kept under `docs/conversations/archive/`). `tropopoint/DESIGN.md` is now `docs/storm-watch-design.md` (the reference ADR-0034 points to). `docs/architecture.md` (promised by ADR-0005) is the component table; AGENTS.md links to it. The deployed radar proxy that ADR-0022 left open is now the gateway (ADR-0039).
+- Alternatives: Merge the backends into one process or Python environment (rejected: the CV stack would constrain every service); keep separate repos (rejected: ADR-0004).
+- Consequences: Renames break old paths in history, which is acceptable. Cross-component changes need a schema version bump. Supersedes ADR-0018 (web/ is the former new-web/) and ADR-0022.

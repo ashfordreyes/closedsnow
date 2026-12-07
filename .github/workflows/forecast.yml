@@ -1,0 +1,24 @@
+name: forecast
+
+on:
+  push:
+    branches: [main]
+    paths: ['forecast/**', 'contracts/**', '.github/workflows/forecast.yml']
+  pull_request:
+    paths: ['forecast/**', 'contracts/**', '.github/workflows/forecast.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install (locked)
+        working-directory: forecast
+        run: uv sync --locked
+      - name: Test (no tests yet; pytest exit code 5 means none collected)
+        working-directory: forecast
+        run: uv run --no-sync pytest -q || [ $? -eq 5 ]

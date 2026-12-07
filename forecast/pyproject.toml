@@ -4,3 +4,9 @@ version = "0.0.1"
 description = "Hyperlocal temperature forecast model for Massanutten Resort (ADR-0011, ADR-0014)"
 requires-python = ">=3.12,<3.14"
 dependencies = ["numpy", "zarr<3", "numcodecs", "s3fs"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+package = false

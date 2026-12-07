@@ -1,6 +1,6 @@
 # ClosedSnow Guide: product and design brief
 
-Source: the user's final presentation for the "LLMs & You" course (2026-12-03, `ideas/ClosedSnow_Guide (2).pptx`) and `ideas/ideas.txt`. Written 2026-12-04. Chat front end: ADR-0023. Login: ADR-0026. Harness: ADR-0028. Notes store: ADR-0029. Design source of truth is still the Miro board (AGENTS.md section 4); if this file and the board disagree, ask the user.
+Source: the user's final presentation for the "LLMs & You" course (2026-12-03, `ideas/ClosedSnow_Guide (2).pptx`) and `ideas/ideas.txt`. Written 2026-12-04. Chat front end: ADR-0032. Login: ADR-0026. Harness: ADR-0028. Notes store: ADR-0029. Design source of truth is still the Miro board (AGENTS.md section 4); if this file and the board disagree, ask the user.
 
 Status: `api/` has a first slice (2026-12-06, ADR-0035): agent loop, MCP server with `get_conditions`, number check, turn log. The other five tools are planned. "Built" below otherwise means built before this brief (forecast, webcam CNN, site).
 
@@ -33,7 +33,7 @@ Example (illustrative, numbers invented): a user asks "Going Saturday, intermedi
 
 ## Request flow
 
-Skier on the chat page at `/` (React in `new-web/`, ADR-0032; Firebase sign-in, streaming, photos) -> agent harness in `api/` -> tools -> answer. The page calls `POST /api/v1/chat/completions` (OpenAI-style streaming) and sees the harness as one model called "closedsnow-guide". Until `api/` exists, `bin/mock_guide.py` answers on the same port (ADR-0033).
+Skier on the chat page at `/` (React in `web/`, ADR-0032; Firebase sign-in, streaming, photos) -> Cloudflare -> gateway (Caddy, ADR-0039) -> agent harness in `api/` -> tools -> answer. The page calls `POST /api/v1/chat/completions` (OpenAI-style streaming) and sees the harness as one model called "closedsnow-guide". Until `api/` exists, `bin/mock_guide.py` answers on the same port (ADR-0033).
 
 Harness loop:
 1. System prompt sets the resort, the time, the rules and the tool list.
@@ -58,9 +58,9 @@ Webcam output format is still being designed. Example from the deck: `Summit cam
 
 ## Stack (from the deck)
 
-- Frontend: custom React chat page in `new-web/` (ADR-0032), TypeScript, Tailwind, Vite. Chat history stays in the browser (`localStorage`).
+- Frontend: custom React chat page in `web/` (ADR-0032), TypeScript, Tailwind, Vite. Chat history stays in the browser (`localStorage`).
 - API and harness: FastAPI, OpenAI-style endpoint, Pydantic AI loop, MCP tool server, number check.
-- Models: Claude or OpenAI API (switched by config), LightGBM forecasts, PyTorch webcam CNN.
+- Models: Claude or OpenAI API (switched by config), LightGBM forecasts, TF/Keras webcam CNN (ADR-0038).
 - Data: WeatherSTEM stations and cams, NOAA HRRR, cloud and true-color overlays, Parquet + DuckDB for mountain notes, SQLite logs.
 
 Built already: forecast data and model work, webcam CNN, site. Built, with a mock guide behind it: the chat page. Planned: the chat guide pieces (harness, MCP tools, notes search).
@@ -83,7 +83,7 @@ Treat as purple (idea to explore). Do not build without the user's go-ahead.
 2. **User video and photo uploads with a social side.** The CNN's visual confirmation is a main selling point, so host users' GoPro videos and photos. Terms would say uploads may be used as a training dataset in return for free hosting. This gives a free dataset. Needs terms of service, moderation, storage cost and consent design before any work.
 3. **User-submitted notes.** Users contribute notes that are added to the Parquet notes table, making it easier to expand to other mountains. Needs a review step so unreviewed text never reaches the model as "local notes".
 
-Note: `snowmaking-analysis-v2/ideas.md` is a separate deferred list for that subproject (candidate training, reservoir monitoring, equipment control). Idea 2 above overlaps with its rule that only human-reviewed labels may train a model, so uploaded videos must not become training labels without review.
+Note: `vision/README.md` ("Not built yet") holds a separate deferred list for the vision project (candidate training, reservoir monitoring, equipment control). Idea 2 above overlaps with its rule that only human-reviewed labels may train a model, so uploaded videos must not become training labels without review.
 
 ## Open questions
 

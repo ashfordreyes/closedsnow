@@ -1,0 +1,27 @@
+[project]
+name = "radar-api"
+version = "0.1.0"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+  "fastapi==0.141.1",
+  "uvicorn[standard]==0.52.3",
+  "xradar==0.12.0",
+  "h5netcdf==1.8.1",
+  "s3fs==2026.7.0",
+  "google-cloud-storage==3.13.1",
+  "numpy==2.5.2",
+  "pillow==12.3.0",
+  "pyproj==3.7.2",
+  "httpx==0.28.1"
+]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.uv]
+# A service run from this folder (uvicorn app.main:app), not an installable library.
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

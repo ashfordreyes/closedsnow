@@ -1,6 +1,6 @@
 # ADR-0009: Absorb snowmaking-analysis-v2 into the monorepo as a plain directory
 - Date: 2026-11-23
-- Status: accepted
+- Status: superseded by ADR-0038
 - Context: snowmaking-analysis-v2/ was tracked by the monorepo only as a gitlink (mode 160000, no .gitmodules), so the monorepo held none of its files and a fresh clone got an empty directory. ADR-0004/0005 say the repo should hold all project code in one place so an agent has full context.
 - Decision: Remove the nested .git and track the files directly under snowmaking-analysis-v2/ (80 files at upstream commit c77a98d). The directory keeps its name for now; whether it maps to forecast/, vision/ or stays its own component is deferred and needs user approval (ADR-0005). The upstream GitHub repo ashfordreyes/snowmaking-analysis-v2 retains the full history (48 commits, fully pushed at import time).
 - Alternatives: Real submodule (keeps history and separate repo, but an agent does not see its files by default and updates need two commits); git subtree import (keeps history in the monorepo, but needs commits made by the agent and adds merge noise).
