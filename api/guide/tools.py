@@ -86,7 +86,7 @@ def get_conditions(resort: Resort, now: datetime | None = None) -> Conditions:
 OBSERVATION_SCHEMA_VERSIONS = (1, 2)
 SCENE_CHECKS = {
     "bare_ground": "mud or bare ground",
-    "natural_snow_cover": "natural snow cover",
+    "natural_snowfall": "falling natural snow",
     "snowcat_present": "snowcats",
     "debris_present": "debris",
 }

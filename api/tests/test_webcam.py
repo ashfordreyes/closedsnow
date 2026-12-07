@@ -28,7 +28,7 @@ SCENE = {
     "available": True, "reason": None, "model_id": "scene-1", "image_width": 1920, "image_height": 1080,
     "attributes": [
         {"name": "bare_ground", "value": "some", "confidence": 0.81},
-        {"name": "natural_snow_cover", "value": "unknown", "confidence": 0.4},
+        {"name": "natural_snowfall", "value": "unknown", "confidence": 0.4},
     ],
     "detections": [{"class": "skier", "box": [1, 2, 3, 4], "confidence": 0.9}] * 12,
     "counts": {"skier": 12},
@@ -73,7 +73,7 @@ def test_v1_plume_reading_has_age_and_dynamic_not_checked(observations):
     assert reading.plume_labels[0]["confidence"] == 0.93
     assert "Not checked" not in reading.summary
     assert reading.not_checked == (
-        "Not checked: crowds, mud or bare ground, natural snow cover, snowcats, debris, grooming."
+        "Not checked: crowds, mud or bare ground, falling natural snow, snowcats, debris, grooming."
     )
 
 
@@ -83,7 +83,7 @@ def test_v2_scene_reading_reports_count_and_narrows_not_checked(observations):
     assert reading.scene.skier_count == 12
     assert reading.scene.attributes == {"bare_ground": "some"}  # unknown values are dropped
     assert "crowds" not in reading.not_checked and "mud or bare ground" not in reading.not_checked
-    assert "natural snow cover" in reading.not_checked  # its value was unknown
+    assert "falling natural snow" in reading.not_checked  # its value was unknown
 
 
 def test_scene_only_camera_is_available_and_zero_skiers_is_a_reading(observations):

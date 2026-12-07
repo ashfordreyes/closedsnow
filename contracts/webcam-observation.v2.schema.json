@@ -212,7 +212,7 @@
               "name": {
                 "enum": [
                   "bare_ground",
-                  "natural_snow_cover",
+                  "natural_snowfall",
                   "snowcat_present",
                   "debris_present"
                 ]
@@ -222,8 +222,6 @@
                   "none",
                   "some",
                   "lots",
-                  "patchy",
-                  "full",
                   "present",
                   "absent",
                   "unknown"

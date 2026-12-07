@@ -32,7 +32,7 @@ SCENE = {
     "image_height": 1080,
     "attributes": [
         {"name": "bare_ground", "value": "some", "confidence": 0.81},
-        {"name": "natural_snow_cover", "value": "patchy", "confidence": 0.7},
+        {"name": "natural_snowfall", "value": "present", "confidence": 0.7},
         {"name": "snowcat_present", "value": "absent", "confidence": 0.9},
     ],
     "detections": [
