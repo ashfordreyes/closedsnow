@@ -196,10 +196,16 @@ class CaptureConfig:
     ``snapshot_url`` stays ``None`` until a human confirms the URL and that
     capturing it is allowed by the resort's terms; capture refuses to run
     without it.
+
+    With ``max_interval_minutes`` set, each camera waits a random
+    ``interval_minutes``..``max_interval_minutes`` between frames (variety, and
+    every angle of a moving camera); without it the camera is captured on
+    every run.
     """
 
     snapshot_url: str | None = None
     interval_minutes: int = 15
+    max_interval_minutes: int | None = None
     min_sun_elevation_deg: float = 5.0
     daylight_only: bool = True
     timeout_seconds: float = 20.0
@@ -291,10 +297,17 @@ def _capture_config(row: Any) -> "CaptureConfig":
         raise RegistryError(RegistryReason.INVALID_REGISTRY, "capture.interval_minutes must be 1..1440")
     elevation = _optional_number(row.get("min_sun_elevation_deg", 5.0), "min_sun_elevation_deg", -18.0, 45.0)
     timeout = _optional_number(row.get("timeout_seconds", 20.0), "timeout_seconds", 1.0, 120.0)
+    longest = row.get("max_interval_minutes")
+    if longest is not None and (
+        isinstance(longest, bool) or not isinstance(longest, int) or not interval <= longest <= 1440
+    ):
+        raise RegistryError(
+            RegistryReason.INVALID_REGISTRY, "capture.max_interval_minutes must be null or interval_minutes..1440"
+        )
     daylight_only = row.get("daylight_only", True)
     if not isinstance(daylight_only, bool):
         raise RegistryError(RegistryReason.INVALID_REGISTRY, "capture.daylight_only must be a boolean")
-    return CaptureConfig(url, interval, elevation if elevation is not None else 5.0, daylight_only,
+    return CaptureConfig(url, interval, longest, elevation if elevation is not None else 5.0, daylight_only,
                          timeout if timeout is not None else 20.0)
 
 
@@ -412,8 +425,9 @@ class ConfigurationRegistry:
                 width = _positive_int(view_row.get("image_width"), "image_width")
                 height = _positive_int(view_row.get("image_height"), "image_height")
                 roi_rows = view_row.get("rois")
-                if not isinstance(roi_rows, list) or not roi_rows:
-                    raise RegistryError(RegistryReason.INVALID_REGISTRY, f"view {view_id} has no ROIs")
+                # An empty list is allowed: a collect-only camera has no ROIs yet.
+                if not isinstance(roi_rows, list):
+                    raise RegistryError(RegistryReason.INVALID_REGISTRY, f"view {view_id} rois must be a list")
                 rois: list[ROIConfig] = []
                 roi_ids: set[str] = set()
                 roi_names: set[str] = set()

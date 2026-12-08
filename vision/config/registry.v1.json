@@ -11,6 +11,12 @@
       ],
       "latitude": 38.39829,
       "longitude": -78.761521
+    },
+    {
+      "resort_id": "wintergreen",
+      "name": "Wintergreen Resort",
+      "timezone": "America/New_York",
+      "station_ids": []
     }
   ],
   "cameras": [
@@ -73,10 +79,121 @@
         }
       ],
       "capture": {
-        "snapshot_url": null,
-        "interval_minutes": 15,
+        "snapshot_url": "https://images.weatherstem.com/skycamera/rockingham/massanutten/cumulus/snapshot.jpg",
+        "interval_minutes": 10,
+        "max_interval_minutes": 20,
         "min_sun_elevation_deg": 5.0,
-        "daylight_only": true,
+        "daylight_only": false,
+        "timeout_seconds": 20.0
+      }
+    },
+    {
+      "camera_id": "wintergreen_skyline",
+      "resort_id": "wintergreen",
+      "active_view_id": "wintergreen_skyline_view_v1",
+      "views": [
+        {
+          "camera_view_id": "wintergreen_skyline_view_v1",
+          "image_width": 1920,
+          "image_height": 1080,
+          "rois": [],
+          "active_models": {}
+        }
+      ],
+      "capture": {
+        "snapshot_url": "https://ftp.resortcams.com/wintergreen/skyline.jpg",
+        "interval_minutes": 10,
+        "max_interval_minutes": 20,
+        "min_sun_elevation_deg": 5.0,
+        "daylight_only": false,
+        "timeout_seconds": 20.0
+      }
+    },
+    {
+      "camera_id": "wintergreen_slopeside",
+      "resort_id": "wintergreen",
+      "active_view_id": "wintergreen_slopeside_view_v1",
+      "views": [
+        {
+          "camera_view_id": "wintergreen_slopeside_view_v1",
+          "image_width": 1280,
+          "image_height": 720,
+          "rois": [],
+          "active_models": {}
+        }
+      ],
+      "capture": {
+        "snapshot_url": "https://ftp.resortcams.com/wintergreen/slopeside.jpg",
+        "interval_minutes": 10,
+        "max_interval_minutes": 20,
+        "min_sun_elevation_deg": 5.0,
+        "daylight_only": false,
+        "timeout_seconds": 20.0
+      }
+    },
+    {
+      "camera_id": "wintergreen_blueridgeexpress",
+      "resort_id": "wintergreen",
+      "active_view_id": "wintergreen_blueridgeexpress_view_v1",
+      "views": [
+        {
+          "camera_view_id": "wintergreen_blueridgeexpress_view_v1",
+          "image_width": 1920,
+          "image_height": 1080,
+          "rois": [],
+          "active_models": {}
+        }
+      ],
+      "capture": {
+        "snapshot_url": "https://ftp.resortcams.com/wintergreen/blueridgeexpress.jpg",
+        "interval_minutes": 10,
+        "max_interval_minutes": 20,
+        "min_sun_elevation_deg": 5.0,
+        "daylight_only": false,
+        "timeout_seconds": 20.0
+      }
+    },
+    {
+      "camera_id": "wintergreen_dkgolf",
+      "resort_id": "wintergreen",
+      "active_view_id": "wintergreen_dkgolf_view_v1",
+      "views": [
+        {
+          "camera_view_id": "wintergreen_dkgolf_view_v1",
+          "image_width": 1920,
+          "image_height": 1080,
+          "rois": [],
+          "active_models": {}
+        }
+      ],
+      "capture": {
+        "snapshot_url": "https://ftp.resortcams.com/wintergreen/dkgolf.jpg",
+        "interval_minutes": 10,
+        "max_interval_minutes": 20,
+        "min_sun_elevation_deg": 5.0,
+        "daylight_only": false,
+        "timeout_seconds": 20.0
+      }
+    },
+    {
+      "camera_id": "wintergreen_stonycreek",
+      "resort_id": "wintergreen",
+      "active_view_id": "wintergreen_stonycreek_view_v1",
+      "views": [
+        {
+          "camera_view_id": "wintergreen_stonycreek_view_v1",
+          "image_width": 1920,
+          "image_height": 1080,
+          "rois": [],
+          "active_models": {}
+        }
+      ],
+      "capture": {
+        "snapshot_url": "https://ftp.resortcams.com/wintergreen/stonycreek.jpg",
+        "interval_minutes": 10,
+        "max_interval_minutes": 20,
+        "min_sun_elevation_deg": 5.0,
+        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     }

@@ -13,12 +13,13 @@ terms, before it is set.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import hashlib
 from io import BytesIO
 import json
 import math
 from pathlib import Path
+import random
 from typing import Callable
 import urllib.request
 
@@ -92,7 +93,7 @@ def parse_frame_time(path: Path | str) -> datetime:
 class CaptureResult:
     resort_id: str
     camera_id: str
-    status: str  # saved | skipped_night | skipped_duplicate | quarantined | no_url | error
+    status: str  # saved | not_due | skipped_night | skipped_duplicate | quarantined | no_url | error
     path: str | None = None
     detail: str = ""
 
@@ -136,6 +137,24 @@ def _quarantine(paths: ProjectPaths, camera: CameraConfig, now: datetime, data: 
     return target
 
 
+def _is_due(state_file: Path, now: datetime) -> bool:
+    try:
+        return now >= datetime.fromisoformat(state_file.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return True  # no or unreadable schedule: capture now and write a fresh one
+
+
+def _schedule_next(state_file: Path, camera: CameraConfig, now: datetime, rng: random.Random) -> None:
+    config = camera.capture
+    if config.max_interval_minutes is None:
+        return
+    due = now + timedelta(minutes=rng.uniform(config.interval_minutes, config.max_interval_minutes))
+    state_file.parent.mkdir(parents=True, exist_ok=True)
+    temporary = state_file.with_suffix(".tmp")
+    temporary.write_text(due.isoformat() + "\n", encoding="utf-8")
+    temporary.replace(state_file)
+
+
 def capture_camera(
     camera: CameraConfig,
     resort: ResortConfig,
@@ -144,16 +163,32 @@ def capture_camera(
     fetch: Fetcher = http_fetch,
     now: datetime | None = None,
     force_daylight: bool = False,
+    rng: random.Random = random.SystemRandom(),
 ) -> CaptureResult:
-    """Capture one frame for one camera and return what happened."""
+    """Capture one frame for one camera and return what happened.
+
+    Cameras with ``max_interval_minutes`` keep their next due time in
+    ``raw/<resort>/<camera>/.next_due`` and report ``not_due`` until then.
+    """
 
     now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc).replace(microsecond=0)
     ident = (camera.resort_id, camera.camera_id)
     config = camera.capture
     if not config.snapshot_url:
         return CaptureResult(*ident, "no_url", detail="capture.snapshot_url is not set in the registry (needs human confirmation)")
+    due_file = paths.raw / camera.resort_id / camera.camera_id / ".next_due"
+    if config.max_interval_minutes is not None and not _is_due(due_file, now):
+        return CaptureResult(*ident, "not_due", detail="waiting out this camera's random gap")
     if not force_daylight and not _is_daylight(resort, camera, now):
         return CaptureResult(*ident, "skipped_night", detail="sun is below the registry's minimum elevation")
+    result = _fetch_and_save(camera, paths, config, ident, fetch, now)
+    _schedule_next(due_file, camera, now, rng)  # after any fetch attempt, so a failing camera is not hammered
+    return result
+
+
+def _fetch_and_save(
+    camera: CameraConfig, paths: ProjectPaths, config, ident: tuple[str, str], fetch: Fetcher, now: datetime
+) -> CaptureResult:
     try:
         data = fetch(config.snapshot_url, USER_AGENT, config.timeout_seconds)
     except Exception as exc:  # network errors are routine for a polling job
@@ -186,6 +221,7 @@ def capture_once(
     now: datetime | None = None,
     camera_ids: tuple[str, ...] = (),
     force_daylight: bool = False,
+    rng: random.Random = random.SystemRandom(),
 ) -> list[CaptureResult]:
     results = []
     for camera in registry.cameras.values():
@@ -194,7 +230,7 @@ def capture_once(
         results.append(
             capture_camera(
                 camera, registry.resorts[camera.resort_id], paths,
-                fetch=fetch, now=now, force_daylight=force_daylight,
+                fetch=fetch, now=now, force_daylight=force_daylight, rng=rng,
             )
         )
     return results

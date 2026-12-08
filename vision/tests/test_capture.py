@@ -79,3 +79,77 @@ def test_fetch_errors_are_reported_not_raised(registry, paths):
 
     result = capture_once(registry, paths, fetch=broken, now=NOON)[0]
     assert result.status == "error" and "camera is slow" in result.detail
+
+
+def jittered_registry(**capture) -> ConfigurationRegistry:
+    payload = registry_payload()
+    payload["cameras"][0]["capture"].update(interval_minutes=10, max_interval_minutes=20, daylight_only=False, **capture)
+    return ConfigurationRegistry.from_dict(payload)
+
+
+def test_jittered_camera_waits_a_random_10_to_20_minutes(paths):
+    import random
+
+    registry = jittered_registry()
+    camera = FakeCamera(*(noise_jpeg(seed) for seed in range(60)))
+    assert capture_once(registry, paths, fetch=camera, now=NOON, rng=random.Random(1))[0].status == "saved"
+    due_file = paths.raw / RESORT / CAMERA / ".next_due"
+    wait = (datetime.fromisoformat(due_file.read_text().strip()) - NOON).total_seconds() / 60
+    assert 10 <= wait <= 20
+    from datetime import timedelta
+
+    assert capture_once(registry, paths, fetch=camera, now=NOON + timedelta(minutes=9))[0].status == "not_due"
+    assert len(camera.calls) == 1
+    assert capture_once(registry, paths, fetch=camera, now=NOON + timedelta(minutes=21))[0].status == "saved"
+
+
+def test_gaps_stay_in_range_and_vary(paths):
+    import random
+
+    registry = jittered_registry()
+    camera = FakeCamera(*(noise_jpeg(seed) for seed in range(40)))
+    rng = random.Random(7)
+    gaps = set()
+    from datetime import timedelta
+
+    now = NOON
+    for _ in range(40):
+        capture_once(registry, paths, fetch=camera, now=now, rng=rng)
+        due = datetime.fromisoformat((paths.raw / RESORT / CAMERA / ".next_due").read_text().strip())
+        gaps.add(round((due - now).total_seconds()))
+        assert 600 <= (due - now).total_seconds() <= 1200
+        now = due + timedelta(seconds=1)  # capture truncates to whole seconds
+    assert len(gaps) > 30
+
+
+def test_jittered_camera_is_captured_at_night_and_errors_reschedule(paths):
+    registry = jittered_registry()
+    camera = FakeCamera(noise_jpeg(1))
+    assert capture_once(registry, paths, fetch=camera, now=MIDNIGHT)[0].status == "saved"
+
+    def boom(url, agent, timeout):
+        raise OSError("down")
+
+    from datetime import timedelta
+
+    assert capture_once(registry, paths, fetch=boom, now=MIDNIGHT + timedelta(minutes=30))[0].status == "error"
+    assert capture_once(registry, paths, fetch=boom, now=MIDNIGHT + timedelta(minutes=31))[0].status == "not_due"
+
+
+def test_camera_without_max_interval_is_captured_every_run(registry, paths):
+    camera = FakeCamera(noise_jpeg(1), noise_jpeg(2))
+    assert capture_once(registry, paths, fetch=camera, now=NOON)[0].status == "saved"
+    assert capture_once(registry, paths, fetch=camera, now=NOON.replace(minute=1))[0].status == "saved"
+    assert not (paths.raw / RESORT / CAMERA / ".next_due").exists()
+
+
+def test_registry_accepts_empty_rois_and_rejects_bad_max_interval():
+    import pytest
+    from snowmaking.registry import RegistryError
+
+    payload = registry_payload()
+    payload["cameras"][0]["views"][0]["rois"] = []
+    ConfigurationRegistry.from_dict(payload)
+    payload["cameras"][0]["capture"]["max_interval_minutes"] = 5  # below interval_minutes (15)
+    with pytest.raises(RegistryError):
+        ConfigurationRegistry.from_dict(payload)
