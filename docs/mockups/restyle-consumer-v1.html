@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClosedSnow restyle mockup v1 (static, no functionality)</title>
+<style>
+  /* Proposed tokens. Dark map, friendly floating cards, one accent (snow blue). */
+  :root {
+    --map: #0c141e;
+    --card: rgb(19 27 39 / 0.92);
+    --card-solid: #141c28;
+    --raised: #1f2a3a;
+    --line: rgb(255 255 255 / 0.09);
+    --line-strong: rgb(255 255 255 / 0.18);
+    --text: #f2f5f9;
+    --text-2: #c3ccd8;
+    --muted: #93a1b3;
+    --accent: #8fd6ff;      /* fill for the one primary action; dark text on it */
+    --accent-ink: #06253f;
+    --accent-soft: rgb(143 214 255 / 0.14);
+    --ok: #6fdc8c;
+    --warn: #ffc94d;
+    --shadow: 0 10px 30px rgb(0 0 0 / 0.45), 0 1px 2px rgb(0 0 0 / 0.4);
+    --r-card: 18px;
+    --r-ctl: 12px;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #070b10; color: var(--text); font-size: 15px; line-height: 1.45; }
+  .page { max-width: 1260px; margin: 0 auto; padding: 32px 24px 64px; }
+  .page > h1 { font-size: 26px; margin: 0 0 6px; }
+  .lede { color: var(--text-2); margin: 0 0 28px; max-width: 760px; }
+  .shot { margin: 0 0 44px; }
+  .shot h2 { font-size: 17px; margin: 0 0 4px; }
+  .shot p.cap { color: var(--muted); margin: 0 0 14px; font-size: 14px; max-width: 820px; }
+  .row { display: flex; gap: 32px; flex-wrap: wrap; align-items: flex-start; }
+  .scroll { overflow-x: auto; padding-bottom: 8px; }
+
+  /* Frames */
+  .frame { position: relative; overflow: hidden; background: var(--map); border-radius: 14px; box-shadow: 0 0 0 1px #1b2430, 0 20px 60px rgb(0 0 0 / .5); flex: none; }
+  .desk { width: 1200px; height: 780px; }
+  .phone { width: 375px; height: 790px; border-radius: 44px; box-shadow: 0 0 0 10px #05080c, 0 0 0 11px #222c38, 0 20px 60px rgb(0 0 0 / .5); margin: 11px; }
+  .map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Building blocks */
+  .card { background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: var(--shadow); }
+  .pill { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 16px; border-radius: 999px; background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); font-size: 15px; white-space: nowrap; }
+  .round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--card); backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: var(--shadow); color: var(--text); }
+  .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .ico.sm { width: 16px; height: 16px; }
+  .abs { position: absolute; }
+  .muted { color: var(--muted); }
+  .t2 { color: var(--text-2); }
+  .dot { width: 8px; height: 8px; border-radius: 999px; background: var(--ok); box-shadow: 0 0 0 3px rgb(111 220 140 / .18); }
+  .brand { font-weight: 700; font-size: 16px; letter-spacing: -0.01em; }
+  .brand .ico { color: var(--accent); }
+  .search { color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px; border-radius: 999px; font-size: 14px; font-weight: 600; border: 1px solid var(--line-strong); color: var(--text); background: transparent; }
+  .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .btn.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .send { width: 36px; height: 36px; border-radius: 999px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); flex: none; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: 13.5px; color: var(--text-2); }
+  .tag { font-size: 11.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 6px; padding: 0 5px; line-height: 18px; }
+
+  /* Radar pill + legend */
+  .radar-pill { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 12px; }
+  .radar-pill .badge { width: 36px; height: 36px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .radar-pill b { font-weight: 600; }
+  .legend { padding: 10px 14px 12px; border-top: 1px solid var(--line); }
+  .ramp { height: 8px; border-radius: 999px; background: linear-gradient(90deg, #2f8f5b, #59c46b, #e5d04a, #ef8f37, #d94141, #b24fc8); }
+  .ramp-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+  /* Ask bar */
+  .ask { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 10px 0 18px; border-radius: 999px; background: var(--card-solid); border: 1px solid var(--line-strong); box-shadow: var(--shadow); color: var(--muted); font-size: 15.5px; }
+  .ask .ico { color: var(--accent); }
+  .ask .send .ico { color: var(--accent-ink); }
+  .ask span:not(.send) { flex: 1; }
+
+  /* Guide card */
+  .guide { display: flex; flex-direction: column; overflow: hidden; }
+  .guide header { display: flex; align-items: center; gap: 10px; padding: 12px 10px 12px 16px; border-bottom: 1px solid var(--line); }
+  .avatar { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+  .guide header h3 { margin: 0; font-size: 16px; flex: 1; }
+  .ib { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: var(--text-2); }
+  .msgs { flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px; font-size: 14.5px; }
+  .me { align-self: flex-end; max-width: 85%; background: var(--raised); padding: 10px 14px; border-radius: 18px 18px 6px 18px; }
+  .did { display: flex; flex-wrap: wrap; gap: 6px; }
+  .did span { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--accent); background: var(--accent-soft); padding: 4px 10px; border-radius: 999px; }
+  .ans p { margin: 0 0 8px; }
+  .ans ul { margin: 0 0 8px; padding-left: 18px; }
+  .ans li { margin: 2px 0; }
+  .cam { border-radius: 14px; overflow: hidden; border: 1px solid var(--line); }
+  .cam .img { height: 130px; background:
+      linear-gradient(170deg, transparent 52%, #e9eef4 52.5%, #cfd8e3 70%, #b9c4d2),
+      linear-gradient(185deg, transparent 40%, #24384d 40.5%, #2c445c 60%),
+      linear-gradient(#5b7894, #9db3c8 60%); position: relative; }
+  .cam .img::after { content: ""; position: absolute; left: 22%; top: 38%; width: 4px; height: 46px; background: #3b4a59; box-shadow: 48px 10px 0 #3b4a59, 96px 22px 0 #3b4a59; }
+  .cam .cap { font-size: 12.5px; color: var(--muted); padding: 6px 10px; background: var(--card-solid); }
+  .rate { display: flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--text-2); padding: 8px 10px; border-radius: 14px; background: rgb(255 255 255 / .04); }
+  .rate .q { flex: 1; }
+  .rate .btn { height: 30px; padding: 0 12px; font-size: 13px; }
+  .composer { padding: 12px 14px 10px; border-top: 1px solid var(--line); }
+  .composer .box { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 999px; background: var(--raised); border: 1px solid var(--line-strong); color: var(--muted); }
+  .composer .box span:not(.send) { flex: 1; }
+  .composer .note { text-align: center; font-size: 12px; color: var(--muted); margin-top: 8px; }
+
+  /* Layers card */
+  .layers { padding: 6px 0; overflow: hidden; }
+  .layers h3 { margin: 0; padding: 10px 18px 0; font-size: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .sec { padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  .sec:last-child { border-bottom: 0; }
+  .sec h4 { margin: 0 0 10px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .seg { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; padding: 4px; border-radius: 999px; background: rgb(255 255 255 / .05); }
+  .seg span { text-align: center; padding: 7px 12px; border-radius: 999px; font-size: 14px; color: var(--text-2); }
+  .seg span.sel { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .kv { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 14px; }
+  .kv a { color: var(--accent); text-decoration: none; font-weight: 600; font-size: 13.5px; }
+  .tilts { display: flex; gap: 6px; margin-top: 8px; }
+  .tilts span { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--text-2); }
+  .tilts span.sel { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+  .slider { position: relative; height: 4px; border-radius: 999px; background: rgb(255 255 255 / .14); margin: 14px 0 4px; }
+  .slider::before { content: ""; position: absolute; inset: 0 20% 0 0; border-radius: 999px; background: var(--accent); }
+  .slider::after { content: ""; position: absolute; left: 80%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 999px; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / .5); }
+  .tog { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 14.5px; }
+  .tog .lbl { flex: 1; }
+  .tog .src { font-size: 12px; color: var(--muted); }
+  .sw { width: 36px; height: 22px; border-radius: 999px; background: rgb(255 255 255 / .16); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 999px; background: #dfe6ee; }
+  .sw.on { background: var(--accent); }
+  .sw.on::after { left: 17px; background: var(--accent-ink); }
+  .grp { font-size: 12px; color: var(--muted); margin: 8px 0 2px; font-weight: 600; }
+  .styles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  .styles div { font-size: 12px; text-align: center; color: var(--text-2); }
+  .styles i { display: block; height: 46px; border-radius: 10px; margin-bottom: 4px; border: 2px solid transparent; }
+  .styles .sel i { border-color: var(--accent); }
+  .styles .sel { color: var(--accent); font-weight: 600; }
+
+  /* Phone sheet */
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; border-radius: 24px 24px 0 0; border-bottom: 0; display: flex; flex-direction: column; }
+  .grab { width: 40px; height: 5px; border-radius: 999px; background: rgb(255 255 255 / .25); margin: 8px auto 0; }
+
+  .attr { font-size: 10.5px; color: rgb(220 228 238 / .55); }
+
+  /* Token strip */
+  .tokens { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+  .sw-tok { border-radius: 12px; border: 1px solid var(--line); overflow: hidden; font-size: 12.5px; }
+  .sw-tok i { display: block; height: 44px; }
+  .sw-tok div { padding: 6px 10px; background: var(--card-solid); }
+  .sw-tok code { color: var(--muted); }
+  .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; font-size: 14px; }
+  .compare div { padding: 14px 16px; border-radius: 14px; background: var(--card-solid); border: 1px solid var(--line); }
+  .compare h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); }
+  .compare ul { margin: 0; padding-left: 18px; }
+</style>
+</head>
+<body>
+
+<!-- Shared icons and a fake map (static art, not real data) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></symbol>
+    <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-loc" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3c.6 4.2 2.8 6.4 7 7-4.2.6-6.4 2.8-7 7-.6-4.2-2.8-6.4-7-7 4.2-.6 6.4-2.8 7-7Z"/><path d="M19 15c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5Z"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-hist" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18 6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 7h3l2-3h6l2 3h3v13H4Z"/><circle cx="12" cy="13" r="4"/></symbol>
+
+    <filter id="blur10" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+    <filter id="blur4" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter>
+    <filter id="blur18" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="18"/></filter>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0a121b"/><stop offset="1" stop-color="#0f1b29"/></linearGradient>
+
+    <symbol id="map" viewBox="0 0 1200 800" preserveAspectRatio="xMidYMid slice">
+      <rect width="1200" height="800" fill="url(#bg)"/>
+      <!-- ridges (Blue Ridge / Alleghenies) -->
+      <g filter="url(#blur18)" stroke="#1a2b3e" stroke-width="44" fill="none" opacity=".8">
+        <path d="M80 820 C260 640 420 520 560 400 S 820 160 980 -20"/>
+        <path d="M-20 700 C140 560 300 420 430 320 S 680 120 800 -20"/>
+      </g>
+      <g stroke="#15222f" stroke-width="2" fill="none">
+        <path d="M0 610 C220 560 380 610 600 560 S 980 520 1200 560"/>
+        <path d="M300 0 C 340 180 420 260 470 420 S 560 700 600 800"/>
+        <path d="M700 0 C 690 200 760 300 820 420 S 900 700 960 800"/>
+      </g>
+      <!-- bay -->
+      <path d="M1040 140 C1000 260 1060 340 1030 460 S 1070 640 1120 800 L1200 800 L1200 140 Z" fill="#08131f"/>
+      <!-- state line -->
+      <path d="M0 250 C140 270 260 230 380 300 S 600 330 700 280 S 880 250 1000 300 S 1120 330 1200 300" stroke="#3a4c62" stroke-width="1.6" stroke-dasharray="7 6" fill="none"/>
+      <!-- radar echoes -->
+      <g filter="url(#blur10)">
+        <ellipse cx="520" cy="300" rx="380" ry="120" transform="rotate(-18 520 300)" fill="#2f8f5b" opacity=".45"/>
+        <ellipse cx="560" cy="300" rx="260" ry="80" transform="rotate(-18 560 300)" fill="#59c46b" opacity=".55"/>
+        <ellipse cx="600" cy="300" rx="120" ry="40" transform="rotate(-18 600 300)" fill="#e5d04a" opacity=".6"/>
+        <ellipse cx="640" cy="290" rx="44" ry="18" transform="rotate(-18 640 290)" fill="#ef8f37" opacity=".7"/>
+        <ellipse cx="260" cy="560" rx="160" ry="60" transform="rotate(-25 260 560)" fill="#2f8f5b" opacity=".4"/>
+        <ellipse cx="280" cy="550" rx="80" ry="28" transform="rotate(-25 280 550)" fill="#59c46b" opacity=".5"/>
+      </g>
+      <g filter="url(#blur4)" opacity=".7">
+        <circle cx="430" cy="330" r="10" fill="#59c46b"/><circle cx="470" cy="352" r="7" fill="#59c46b"/><circle cx="700" cy="250" r="9" fill="#59c46b"/>
+      </g>
+      <!-- snow squall risk area (dashed accent) -->
+      <path d="M380 180 L760 150 L800 300 L560 400 L360 330 Z" fill="#8fd6ff" fill-opacity=".05" stroke="#8fd6ff" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="4 5"/>
+      <!-- radar site KLWX -->
+      <g transform="translate(860 250)">
+        <circle r="14" fill="none" stroke="#c3ccd8" stroke-opacity=".35"/>
+        <circle r="4" fill="#c3ccd8"/>
+        <text x="12" y="-12" font-size="13" fill="#c3ccd8" font-family="system-ui" font-weight="600">KLWX</text>
+      </g>
+      <!-- resorts -->
+      <g transform="translate(560 420)">
+        <rect x="-6" y="-40" width="132" height="30" rx="15" fill="#f2f5f9"/>
+        <text x="60" y="-20" text-anchor="middle" font-size="14" font-weight="650" fill="#0c141e" font-family="system-ui">Massanutten</text>
+        <circle r="11" fill="#8fd6ff" stroke="#06253f" stroke-width="3"/>
+        <circle r="3.5" fill="#06253f"/>
+      </g>
+      <g transform="translate(470 590)">
+        <rect x="-6" y="-40" width="126" height="30" rx="15" fill="#f2f5f9"/>
+        <text x="57" y="-20" text-anchor="middle" font-size="14" font-weight="650" fill="#0c141e" font-family="system-ui">Wintergreen</text>
+        <circle r="11" fill="#8fd6ff" stroke="#06253f" stroke-width="3"/>
+        <circle r="3.5" fill="#06253f"/>
+      </g>
+      <!-- city labels -->
+      <g font-family="system-ui" font-size="12" fill="#6f7f93">
+        <text x="905" y="330">Washington</text><text x="700" y="560">Charlottesville</text><text x="190" y="400">Elkins</text><text x="960" y="690">Richmond</text>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="page">
+  <h1>ClosedSnow restyle: consumer look (mockup v1)</h1>
+  <p class="lede">Static pictures only: nothing is clickable, and the map, radar echoes, numbers and answer text are made up. The goal is to judge the look and layout before any app code changes. The controls are the ones the app has today, in a new layout, look and wording. Two small additions: zoom buttons and resort names in the search.</p>
+
+  <!-- A: desktop, guide open -->
+  <section class="shot">
+    <h2>A. Desktop: guide open, after it moved the map</h2>
+    <p class="cap">The map fills the window. The guide is a floating card instead of a full-height column, so the map shows around it. What the guide did to the map shows as small chips above its answer.</p>
+    <div class="scroll"><div class="frame desk">
+      <svg class="map"><use href="#map"/></svg>
+
+      <div class="abs" style="left:16px;top:16px;display:flex;gap:10px">
+        <span class="pill brand"><svg class="ico"><use href="#i-snow"/></svg>ClosedSnow</span>
+        <span class="pill search" style="width:250px"><svg class="ico"><use href="#i-search"/></svg>Search resorts or radar</span>
+      </div>
+      <div class="abs" style="right:432px;top:16px;display:flex;gap:10px">
+        <span class="pill" style="font-size:14px"><i class="dot"></i>Live · 2 min ago</span>
+        <span class="pill"><svg class="ico"><use href="#i-layers"/></svg>Layers</span>
+        <span class="round"><svg class="ico"><use href="#i-gear"/></svg></span>
+      </div>
+
+      <div class="abs" style="right:432px;bottom:56px;display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+        <div class="card" style="border-radius:999px;display:flex;flex-direction:column">
+          <span style="width:44px;height:44px;display:grid;place-items:center"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span style="width:44px;height:44px;display:grid;place-items:center;border-top:1px solid var(--line)"><svg class="ico"><use href="#i-minus"/></svg></span>
+        </div>
+      </div>
+
+      <div class="abs card" style="left:16px;bottom:16px;width:330px">
+        <div class="radar-pill">
+          <span class="badge"><svg class="ico"><use href="#i-radar"/></svg></span>
+          <div style="flex:1;min-width:0"><b>Precipitation</b> <span class="muted">· Sterling, VA</span><div class="muted" style="font-size:13px">Scan at 9:26 AM · lowest tilt</div></div>
+          <svg class="ico muted"><use href="#i-up"/></svg>
+        </div>
+        <div class="legend"><div class="ramp"></div><div class="ramp-labels"><span>Light</span><span>Moderate</span><span>Heavy</span></div></div>
+      </div>
+      <div class="abs attr" style="right:432px;bottom:16px">Radar: NOAA NEXRAD · Map: Esri</div>
+
+      <!-- Guide card -->
+      <div class="abs card guide" style="right:16px;top:16px;bottom:16px;width:400px">
+        <header>
+          <span class="avatar"><svg class="ico sm"><use href="#i-spark"/></svg></span>
+          <h3>Guide</h3>
+          <span class="ib"><svg class="ico"><use href="#i-hist"/></svg></span>
+          <span class="ib"><svg class="ico"><use href="#i-new"/></svg></span>
+          <span class="ib"><svg class="ico"><use href="#i-x"/></svg></span>
+        </header>
+        <div class="msgs">
+          <div class="me">Is it cold enough to make snow at Massanutten tonight?</div>
+          <div class="did">
+            <span><svg class="ico sm"><use href="#i-pin"/></svg>Moved map to Massanutten</span>
+            <span><svg class="ico sm"><use href="#i-layers"/></svg>Turned on snow squall risk</span>
+          </div>
+          <div class="ans">
+            <p><b>Probably yes, from about 9 PM.</b> Sample answer text: air near the base drops into the mid 20s °F and the air is fairly dry, so it should be cold enough for snowmaking.</p>
+            <ul><li>Best window: 10 PM to 7 AM</li><li>Light snow showers nearby; no squalls expected</li></ul>
+          </div>
+          <div class="cam"><div class="img"></div><div class="cap">Base area webcam · 9:10 AM</div></div>
+          <div class="rate"><span class="q">How was this answer?</span><span class="btn">Good</span><span class="btn">Fine</span><span class="btn">Bad</span></div>
+        </div>
+        <div class="composer">
+          <div class="box"><span>Ask a follow-up…</span><span class="send"><svg class="ico"><use href="#i-send"/></svg></span></div>
+          <div class="note">Check conditions before you go.</div>
+        </div>
+      </div>
+    </div></div>
+  </section>
+
+  <!-- B: desktop, layers open, guide closed -->
+  <section class="shot">
+    <h2>B. Desktop: guide closed, layers open</h2>
+    <p class="cap">With the guide closed, an "Ask" bar waits at the bottom (like Google Maps' Ask Maps), with a few suggestions above it. The left sidebar is split in two cards that open on demand: tap the radar card (bottom left) for radar settings, and Layers (top right) for on/off switches with plain names and map styles as pictures. Both are shown open here.</p>
+    <div class="scroll"><div class="frame desk">
+      <svg class="map"><use href="#map"/></svg>
+
+      <div class="abs" style="left:16px;top:16px;display:flex;gap:10px">
+        <span class="pill brand"><svg class="ico"><use href="#i-snow"/></svg>ClosedSnow</span>
+        <span class="pill search" style="width:320px"><svg class="ico"><use href="#i-search"/></svg>Search a resort or radar site</span>
+      </div>
+      <div class="abs" style="right:16px;top:16px;display:flex;gap:10px">
+        <span class="pill" style="font-size:14px"><i class="dot"></i>Live · updated 2 min ago</span>
+        <span class="pill" style="background:var(--accent-soft);border-color:var(--accent);color:var(--accent)"><svg class="ico"><use href="#i-layers"/></svg>Layers</span>
+        <span class="round"><svg class="ico"><use href="#i-gear"/></svg></span>
+        <span class="round"><svg class="ico"><use href="#i-user"/></svg></span>
+      </div>
+
+      <!-- Layers card -->
+      <div class="abs card layers" style="right:16px;top:72px;width:350px">
+        <h3>Map layers <span class="ib" style="width:30px;height:30px"><svg class="ico"><use href="#i-x"/></svg></span></h3>
+        <div class="sec">
+          <h4>On the map</h4>
+          <div class="grp">Snow and storms</div>
+          <div class="tog"><span class="lbl">Snow squall risk</span><span class="src">SPC</span><i class="sw on"></i></div>
+          <div class="tog"><span class="lbl">Thunderstorm energy</span><span class="src">SPC</span><i class="sw"></i></div>
+          <div class="grp">Warnings</div>
+          <div class="tog"><span class="lbl">Warnings</span><span class="src">NWS</span><i class="sw on"></i></div>
+          <div class="tog"><span class="lbl">Watches</span><span class="src">NWS</span><i class="sw"></i></div>
+          <div class="tog"><span class="lbl">Severe storm outlook</span><span class="src">SPC</span><i class="sw"></i></div>
+          <div class="grp">Reference</div>
+          <div class="tog"><span class="lbl">Radar across the US</span><span class="src">MRMS</span><i class="sw"></i></div>
+          <div class="tog"><span class="lbl">State lines</span><i class="sw on"></i></div>
+        </div>
+        <div class="sec">
+          <h4>Map style</h4>
+          <div class="styles">
+            <div class="sel"><i style="background:linear-gradient(135deg,#0b131d,#1c2b3c)"></i>Dark</div>
+            <div><i style="background:linear-gradient(135deg,#2f4a2a,#6b6a4a 50%,#9aa3a8)"></i>Satellite</div>
+            <div><i style="background:linear-gradient(135deg,#e8e6df,#cfd6dc);"></i>Roads</div>
+            <div><i style="background:radial-gradient(circle at 40% 40%,#f2f2f2,#5a5a5a 60%,#1a1a1a)"></i>Clouds</div>
+            <div><i style="background:linear-gradient(135deg,#25476b,#e8eef3 55%,#3a5d3a)"></i>Color</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="abs" style="right:382px;bottom:30px;display:flex;flex-direction:column;gap:10px;align-items:flex-end">
+        <div class="card" style="border-radius:999px;display:flex;flex-direction:column">
+          <span style="width:44px;height:44px;display:grid;place-items:center"><svg class="ico"><use href="#i-plus"/></svg></span>
+          <span style="width:44px;height:44px;display:grid;place-items:center;border-top:1px solid var(--line)"><svg class="ico"><use href="#i-minus"/></svg></span>
+        </div>
+      </div>
+
+      <div class="abs card" style="left:16px;bottom:16px;width:350px">
+        <div class="radar-pill">
+          <span class="badge"><svg class="ico"><use href="#i-radar"/></svg></span>
+          <div style="flex:1;min-width:0"><b>Radar</b><div class="muted" style="font-size:13px">Sterling, VA · scan at 9:26 AM</div></div>
+          <svg class="ico muted"><use href="#i-down"/></svg>
+        </div>
+        <div class="sec" style="border-bottom:1px solid var(--line)">
+                    <div class="seg"><span class="sel">Precipitation</span><span>Wind</span><span>More <svg class="ico sm" style="vertical-align:-3px"><use href="#i-down"/></svg></span></div>
+          <div class="kv"><span>Sterling, VA <span class="tag">KLWX</span></span><a href="#">Change</a></div>
+          <div class="kv" style="margin-top:10px"><span class="t2">Tilt</span><span class="tilts" style="margin:0"><span class="sel">0.5°</span><span>0.9°</span><span>1.3°</span><span>1.8°</span><span>2.4°</span></span></div>
+          <div class="kv" style="margin-top:12px"><span class="t2">See-through</span><span class="muted">80%</span></div>
+          <div class="slider"></div>
+        </div>
+        <div class="legend"><div class="ramp"></div><div class="ramp-labels"><span>Light</span><span>Moderate</span><span>Heavy</span></div></div>
+      </div>
+
+      <div class="abs" style="left:384px;right:440px;bottom:20px;display:flex;flex-direction:column;gap:10px;align-items:center">
+        <div style="display:flex;gap:8px">
+          <span class="chip">Snowmaking tonight?</span>
+          <span class="chip">Which resort Saturday?</span>
+        </div>
+        <div class="ask" style="width:100%"><svg class="ico"><use href="#i-spark"/></svg><span>Ask about snow or the map</span><span class="send"><svg class="ico"><use href="#i-send"/></svg></span></div>
+      </div>
+      <div class="abs attr" style="right:382px;bottom:8px">Radar: NOAA NEXRAD · Map: Esri</div>
+    </div></div>
+  </section>
+
+  <!-- C + D: phone -->
+  <section class="shot">
+    <h2>C and D. Phone: map first, then the guide as a sheet</h2>
+    <p class="cap">On a phone the map fills the screen, the same Ask bar sits at the bottom, and Layers opens a sheet. The tab bar at the bottom (Radar / Overlays / Basemap) goes away. Asking something slides the guide up as a sheet; the map above it still shows what the guide changed.</p>
+    <div class="row">
+      <div class="frame phone">
+        <svg class="map"><use href="#map"/></svg>
+        <div class="abs" style="left:14px;right:14px;top:50px;display:flex;gap:8px">
+          <span class="pill search" style="flex:1"><svg class="ico" style="color:var(--accent)"><use href="#i-snow"/></svg>Search resorts or radar</span>
+          <span class="round"><svg class="ico"><use href="#i-user"/></svg></span>
+        </div>
+        <div class="abs" style="left:14px;top:104px"><span class="chip"><i class="dot"></i>Live · 2 min ago</span></div>
+        <div class="abs" style="right:14px;top:104px;display:flex;flex-direction:column;gap:10px">
+          <span class="round"><svg class="ico"><use href="#i-layers"/></svg></span>
+        </div>
+        <div class="abs card" style="left:14px;right:14px;bottom:96px">
+          <div class="radar-pill" style="padding:8px 12px 8px 10px">
+            <span class="badge" style="width:32px;height:32px"><svg class="ico"><use href="#i-radar"/></svg></span>
+            <div style="flex:1;font-size:14px"><b>Precipitation</b> <span class="muted">· 9:26 AM</span></div>
+            <svg class="ico muted"><use href="#i-up"/></svg>
+          </div>
+          <div class="legend" style="padding:8px 12px 10px"><div class="ramp"></div></div>
+        </div>
+        <div class="abs" style="left:14px;right:14px;bottom:30px">
+          <div class="ask" style="height:52px"><svg class="ico"><use href="#i-spark"/></svg><span>Ask the guide</span><span class="send"><svg class="ico"><use href="#i-send"/></svg></span></div>
+        </div>
+      </div>
+
+      <div class="frame phone">
+        <svg class="map"><use href="#map"/></svg>
+        <div class="abs" style="left:14px;right:14px;top:50px;display:flex;gap:8px">
+          <span class="pill search" style="flex:1"><svg class="ico" style="color:var(--accent)"><use href="#i-snow"/></svg>Search resorts or radar</span>
+          <span class="round"><svg class="ico"><use href="#i-user"/></svg></span>
+        </div>
+        <div class="abs card guide sheet" style="top:300px">
+          <div class="grab"></div>
+          <header style="border-bottom:1px solid var(--line)">
+            <span class="avatar"><svg class="ico sm"><use href="#i-spark"/></svg></span>
+            <h3>Guide</h3>
+            <span class="ib"><svg class="ico"><use href="#i-new"/></svg></span>
+            <span class="ib"><svg class="ico"><use href="#i-down"/></svg></span>
+          </header>
+          <div class="msgs" style="padding:14px">
+            <div class="me">Snowmaking tonight at Massanutten?</div>
+            <div class="did"><span><svg class="ico sm"><use href="#i-pin"/></svg>Moved map to Massanutten</span></div>
+            <div class="ans"><p><b>Probably yes, from about 9 PM.</b> Sample text: cold, fairly dry air near the base should make it cold enough for snowmaking.</p></div>
+            <div class="rate"><span class="q">How was this?</span><span class="btn">Good</span><span class="btn">Fine</span><span class="btn">Bad</span></div>
+          </div>
+          <div class="composer" style="padding-bottom:26px">
+            <div class="box"><span>Ask a follow-up…</span><span class="send"><svg class="ico"><use href="#i-send"/></svg></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Tokens -->
+  <section class="shot">
+    <h2>E. Look and feel</h2>
+    <p class="cap">One accent color (snow blue) for the main action, toggles on and what's selected. Hazard colors and the radar color scale stay exactly as they are today.</p>
+    <div class="tokens">
+      <div class="sw-tok"><i style="background:#0c141e"></i><div>Map ground <code>#0c141e</code></div></div>
+      <div class="sw-tok"><i style="background:#141c28"></i><div>Card <code>#141c28</code> 92%</div></div>
+      <div class="sw-tok"><i style="background:#1f2a3a"></i><div>Raised <code>#1f2a3a</code></div></div>
+      <div class="sw-tok"><i style="background:#f2f5f9"></i><div>Text <code>#f2f5f9</code></div></div>
+      <div class="sw-tok"><i style="background:#93a1b3"></i><div>Muted <code>#93a1b3</code></div></div>
+      <div class="sw-tok"><i style="background:#8fd6ff"></i><div>Snow blue <code>#8fd6ff</code></div></div>
+      <div class="sw-tok"><i style="background:#6fdc8c"></i><div>OK <code>#6fdc8c</code></div></div>
+      <div class="sw-tok"><i style="background:#ffc94d"></i><div>Warning <code>#ffc94d</code></div></div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;margin-top:18px;flex-wrap:wrap">
+      <span class="btn primary">Primary</span><span class="btn">Secondary</span><span class="btn on">Selected</span>
+      <span class="chip">Suggestion chip</span>
+      <span class="did"><span><svg class="ico sm"><use href="#i-pin"/></svg>Guide action</span></span>
+      <i class="sw on"></i><i class="sw"></i>
+      <span class="round"><svg class="ico"><use href="#i-layers"/></svg></span>
+    </div>
+    <div class="compare" style="margin-top:22px">
+      <div><h3>Today</h3><ul>
+        <li>Docked left sidebar plus docked chat column</li>
+        <li>Neutral gray, square corners, small type</li>
+        <li>Technical labels: REF, VEL, MLCAPE, UTC times</li>
+        <li>Checkboxes and dropdowns</li>
+        <li>Phone: tab bar (Radar / Overlays / Basemap)</li>
+      </ul></div>
+      <div><h3>Proposed</h3><ul>
+        <li>Full map with floating cards; open things when needed</li>
+        <li>Blue-tinted dark, rounded corners, 15px text, 44px tap areas</li>
+        <li>Plain words first, code second: "Precipitation" (REF), local times</li>
+        <li>Switches, a segmented control, map style pictures</li>
+        <li>Phone: Ask bar and sheets; layers behind one button</li>
+      </ul></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>
