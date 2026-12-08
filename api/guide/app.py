@@ -6,8 +6,9 @@ import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 
+from .tools import frames_root
 from .harness import DEFAULT_MODEL, RATINGS, Harness, rate_turn, toolset
 
 CHAT_PATH = "/api/v1/chat/completions"
@@ -101,6 +102,17 @@ def create_app(harness: Harness | None = None, verify_token=None, allow_anonymou
             yield "data: [DONE]\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+    @app.get("/api/v1/webcam/{image_path:path}")
+    def webcam_image(image_path: str, request: Request):
+        """One captured frame, for the answer's image. Same login as chat; only .jpg/.jpeg/.png files under raw/."""
+        if denied := refused(request):
+            return denied
+        root = frames_root().resolve()
+        target = (root / image_path).resolve()
+        if not target.is_relative_to(root / "raw") or target.suffix.lower() not in (".jpg", ".jpeg", ".png") or not target.is_file():
+            return error(404, "No such webcam image.")
+        return FileResponse(target, headers={"Cache-Control": "private, max-age=3600"})
 
     @app.post(FEEDBACK_PATH)
     async def feedback(request: Request):

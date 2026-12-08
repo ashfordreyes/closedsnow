@@ -27,6 +27,34 @@ function safeUrl(value: string, key: string) {
   }
 }
 
+/** Webcam frames need the login, which an <img> tag cannot send, so fetch them with the token and show a blob. */
+function GuideImage({ src, alt }: { src: string; alt: string }) {
+  const user = useUser();
+  const guarded = new URL(src, window.location.href).pathname.startsWith("/api/v1/webcam/");
+  const [shown, setShown] = useState<string | null>(guarded ? null : src);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!guarded || !user) return;
+    let url: string | undefined;
+    let cancelled = false;
+    user.getIdToken()
+      .then((token) => fetch(src, { headers: { Authorization: `Bearer ${token}` } }))
+      .then((response) => (response.ok ? response.blob() : Promise.reject(new Error("image"))))
+      .then((blob) => { if (!cancelled) { url = URL.createObjectURL(blob); setShown(url); } })
+      .catch(() => { if (!cancelled) setFailed(true); });
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
+  }, [guarded, src, user]);
+
+  if (failed) return <span>{alt} (image unavailable)</span>;
+  if (!shown) return <span role="status" className="text-storm-sm text-storm-text-muted">Loading image…</span>;
+  return (
+    <a href={shown} target="_blank" rel="noopener noreferrer" className="block max-w-xl rounded-lg">
+      <img src={shown} alt={alt} className="h-auto w-full rounded-lg" />
+    </a>
+  );
+}
+
 function Markdown({ content }: { content: string }) {
   return (
     <div className="min-w-0 space-y-3 wrap-anywhere [&_blockquote]:border-l-2 [&_blockquote]:border-storm-primary [&_blockquote]:pl-3 [&_h1]:font-bold [&_h2]:font-bold [&_h3]:font-semibold [&_li]:mt-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_ul]:list-disc [&_ul]:pl-6 [&_pre]:overflow-auto [&_th]:text-left [&_th]:bg-storm-raised [&_th]:p-2 [&_td]:border-b [&_td]:border-storm-border-subtle [&_td]:p-2">
@@ -38,11 +66,7 @@ function Markdown({ content }: { content: string }) {
           a: ({ node, href, children }) => href && !node?.children.some((child) => child.type === "element" && child.tagName === "img") ? (
             <a href={href} target="_blank" rel="noopener noreferrer" className="text-storm-primary underline">{children}</a>
           ) : <>{children}</>,
-          img: ({ src, alt }) => src ? (
-            <a href={src} target="_blank" rel="noopener noreferrer" className="block max-w-xl rounded-lg">
-              <img src={src} alt={alt ?? ""} className="h-auto w-full rounded-lg" />
-            </a>
-          ) : <>{alt}</>,
+          img: ({ src, alt }) => src ? <GuideImage src={src} alt={alt ?? ""} /> : <>{alt}</>,
           table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
         }}
       >

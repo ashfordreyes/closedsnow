@@ -132,3 +132,22 @@ async def test_answer_quotes_the_count_but_cannot_invent_one(observations):
         [{"role": "user", "content": "how busy?"}]
     )
     assert not bad.verified and bad.answer == FALLBACK
+
+
+def test_reading_links_the_frame_and_app_serves_it(observations, tmp_path, monkeypatch):
+    from fastapi.testclient import TestClient
+    from guide.app import create_app
+
+    frames = tmp_path / "vision"
+    (frames / "raw").mkdir(parents=True)
+    (frames / "raw" / "a.jpg").write_bytes(b"jpeg")
+    (frames / "secret.jpg").write_bytes(b"no")
+    monkeypatch.setenv("CLOSEDSNOW_VISION_DATA", str(frames))
+    observations(PLUME)
+    assert tools.check_webcam("massanutten", now=NOW).image_url == "/api/v1/webcam/raw/a.jpg"
+    client = TestClient(create_app(allow_anonymous=False, verify_token=lambda token: None))
+    assert client.get("/api/v1/webcam/raw/a.jpg").status_code == 401
+    ok = client.get("/api/v1/webcam/raw/a.jpg", headers={"Authorization": "Bearer t"})
+    assert (ok.status_code, ok.content) == (200, b"jpeg")
+    for bad in ("secret.jpg", "raw/../secret.jpg", "raw/missing.jpg"):
+        assert client.get(f"/api/v1/webcam/{bad}", headers={"Authorization": "Bearer t"}).status_code == 404

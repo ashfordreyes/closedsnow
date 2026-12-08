@@ -13,6 +13,7 @@ Secret=guide-anthropic-key,type=env,target=ANTHROPIC_API_KEY
 Volume=closedsnow-guide-data.volume:/data/guide:Z
 Volume=/srv/closedsnow/datasets:/data/datasets:ro,Z
 Volume=/srv/closedsnow/vision/observations:/data/vision-observations:ro,Z
+Volume=/srv/closedsnow/vision/raw:/data/vision/raw:ro,Z
 ReadOnly=true
 Tmpfs=/tmp
 NoNewPrivileges=true

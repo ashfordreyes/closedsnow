@@ -12,7 +12,7 @@ RUN useradd --system --uid 10001 --no-create-home --shell /usr/sbin/nologin app 
  && mkdir -p /data/guide && chown app /data/guide
 WORKDIR /app
 COPY --from=build /app /app
-ENV PATH="/app/.venv/bin:$PATH" GUIDE_LOG_DB=/data/guide/guide-log.sqlite3 CLOSEDSNOW_DATASETS=/data/datasets CLOSEDSNOW_OBSERVATIONS=/data/vision-observations PYTHONUNBUFFERED=1
+ENV PATH="/app/.venv/bin:$PATH" GUIDE_LOG_DB=/data/guide/guide-log.sqlite3 CLOSEDSNOW_DATASETS=/data/datasets CLOSEDSNOW_OBSERVATIONS=/data/vision-observations CLOSEDSNOW_VISION_DATA=/data/vision PYTHONUNBUFFERED=1
 USER 10001
 EXPOSE 8100
 CMD ["uvicorn", "guide.app:app_factory", "--factory", "--host", "0.0.0.0", "--port", "8100"]

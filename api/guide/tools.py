@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from pydantic import BaseModel, Field
 
@@ -113,6 +114,7 @@ SCENE_CHECKS = {
     "debris_present": "debris",
 }
 ALWAYS_NOT_CHECKED = ("grooming",)
+WEBCAM_IMAGE_URL = "/api/v1/webcam/"  # served by app.py from the vision data root
 
 
 class WebcamScene(BaseModel):
@@ -136,11 +138,16 @@ class WebcamReading(BaseModel):
     plume_labels: list[dict] = Field(default_factory=list)
     scene: WebcamScene | None = None
     not_checked: str = ""
-    image_path: str | None = None
+    image_url: str | None = None  # same-origin link to the frame; the answer embeds it as a markdown image
 
 
 def _observations() -> Path:
     return Path(os.environ.get("CLOSEDSNOW_OBSERVATIONS", ROOT / "observations")) / "latest.json"
+
+
+def frames_root() -> Path:
+    """Vision data root, read-only: frames live under ``raw/`` (observation ``image_path`` is relative to it)."""
+    return Path(os.environ.get("CLOSEDSNOW_VISION_DATA", ROOT / "vision" / "data"))
 
 
 def _not_checked(scene: dict | None) -> str:
@@ -208,7 +215,7 @@ def check_webcam(resort: Resort, cam: str | None = None, now: datetime | None = 
         plume_labels=row["labels"] if plume else [],
         scene=scene,
         not_checked=_not_checked(scene_row),
-        image_path=row["image_path"],
+        image_url=WEBCAM_IMAGE_URL + quote(row["image_path"]),
     )
 
 
