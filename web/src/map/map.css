@@ -9,13 +9,8 @@
   --rail-collapsed-width: 72px;
   --overlay-rail-width: 300px;
   --feature-progress-height: 76px;
-  color-scheme: dark;
 }
 @media (max-width: 680px) { .storm { --gutter: 12px; } }
-
-/* One focus treatment for every interactive element (USWDS: 4px solid blue-40v). */
-.storm :focus-visible { outline: 0.25rem solid var(--color-storm-primary-strong); outline-offset: 0; }
-.storm :focus:not(:focus-visible) { outline: none; }
 
 /* Select chevron: a light glyph on a dark field. */
 .storm-select {

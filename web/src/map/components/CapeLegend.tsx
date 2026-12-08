@@ -1,4 +1,4 @@
-import { dataNote, legendHeading, legendPanel } from "../ui";
+import { dataNote, legendHeading, legendPanel } from "../../ui";
 import type { CapeFrame } from "../lib/map-overlays";
 
 type CapeLegendProps = { frame?: CapeFrame | null };

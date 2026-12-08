@@ -22,7 +22,7 @@ import { api, responseError, sweepBounds, sweepLabel, tileTemplate, type Frame, 
 import { ESRI_IMAGERY_TILES, ESRI_ROADS_TILES, defaultBaseStyle, viirsDate, viirsTiles } from "../lib/basemaps";
 import { RESORTS, RESORT_VIEW, nearestStation } from "../lib/resorts";
 import type { MapAction } from "../../chat/contract";
-import { btnOutline, field, panelLabel, panelValue } from "../ui";
+import { btnOutline, field, panelLabel, panelValue } from "../../ui";
 import { beamHeightM, destinationPoint, groundRangeAndBearing } from "../lib/beam";
 import { goesSectorForView, type GoesFrame, type GoesSector } from "../lib/goes";
 import {

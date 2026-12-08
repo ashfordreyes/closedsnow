@@ -1,4 +1,4 @@
-import { legendHeading, legendPanel } from "../ui";
+import { legendHeading, legendPanel } from "../../ui";
 import type { ProductInfo } from "../lib/api";
 
 /** Driven by the palette the tiles were actually rendered with, so switching to velocity

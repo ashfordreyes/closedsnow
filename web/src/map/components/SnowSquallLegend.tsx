@@ -1,4 +1,4 @@
-import { dataNote, legendHeading, legendPanel } from "../ui";
+import { dataNote, legendHeading, legendPanel } from "../../ui";
 import type { SnowSquallFrame } from "../lib/map-overlays";
 
 type SnowSquallLegendProps = { frame?: SnowSquallFrame | null };

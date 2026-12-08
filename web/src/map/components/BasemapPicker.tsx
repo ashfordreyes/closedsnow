@@ -1,4 +1,4 @@
-import { choiceRow } from "../ui";
+import { choiceRow } from "../../ui";
 
 export type Basemap = "standard" | "nasa" | "satellite" | "roads" | "goes";
 

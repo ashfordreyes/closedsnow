@@ -1,5 +1,5 @@
 import StatusMessage from "./StatusMessage";
-import { choiceRow } from "../ui";
+import { choiceRow } from "../../ui";
 
 export const OVERLAY_GROUPS = ["Radar", "Hazards", "Atmosphere", "Reference"] as const;
 

@@ -1,13 +1,8 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0f1f33;
-  --color-glacier: #1d6fb8;
-  --color-glacier-dark: #14518a;
-  --color-frost: #eef5fb;
-
-  /* Dashboard (/): dark, map-first palette from docs/storm-watch-design.md §2. The map and the chat dock
-     use only these; /about and /login keep the light tokens above. Each is a USWDS system color. */
+  /* The one palette for every page: dark, map-first, from docs/storm-watch-design.md §2 (ADR-0055).
+     Each is a USWDS system color. */
   --color-storm-canvas: #1b1b1b;          /* gray-90 */
   --color-storm-panel: #2d2e2f;           /* gray-cool-80 */
   --color-storm-raised: #3d4551;          /* gray-cool-70 */
@@ -32,5 +27,9 @@
   --text-storm-sm: 0.8125rem;
 }
 
-html { scroll-behavior: smooth; }
-body { @apply bg-white text-ink antialiased; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+html { scroll-behavior: smooth; color-scheme: dark; }
+body { @apply bg-storm-canvas text-storm-text antialiased; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+
+/* One focus treatment for every interactive element on every page (USWDS: 4px solid blue-40v). */
+:focus-visible { outline: 0.25rem solid var(--color-storm-primary-strong); outline-offset: 0; }
+:focus:not(:focus-visible) { outline: none; }

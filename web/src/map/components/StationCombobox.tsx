@@ -1,7 +1,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { Station } from "../lib/api";
-import { field, panelLabel } from "../ui";
+import { field, panelLabel } from "../../ui";
 
 function displayLabel(station: Station) {
   return `${station.id} · ${station.name}`;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Icon, { ICONS } from "./Icon";
-import { iconBtn } from "../ui";
+import { iconBtn } from "../../ui";
 import { PHONE, useMediaQuery } from "../lib/media";
 
 export type ControlSection = {

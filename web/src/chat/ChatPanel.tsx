@@ -6,7 +6,7 @@ import { RATINGS, type MapAction, type Rating } from "./contract";
 import { PROMPT_LIMIT, useChat } from "./useChat";
 import type { StoredMessage } from "./storage";
 import Icon from "../map/components/Icon";
-import { btnFilled, btnOutline, iconBtn } from "../map/ui";
+import { btnFilled, btnOutline, iconBtn } from "../ui";
 
 const prompts = [
   "Massanutten or Wintergreen this Saturday? Intermediate, want groomers.",

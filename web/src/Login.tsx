@@ -10,6 +10,7 @@ import { FirebaseError } from "firebase/app";
 import { auth } from "./firebase";
 import { useUser } from "./auth";
 import { safeNext } from "./redirect";
+import { field } from "./ui";
 
 const messages: Record<string, string> = {
   "auth/invalid-credential": "Wrong email or password.",
@@ -20,6 +21,13 @@ const messages: Record<string, string> = {
   "auth/popup-closed-by-user": "Google sign-in was closed before it finished.",
   "auth/network-request-failed": "Network error. Check your connection.",
 };
+// Full-width buttons for the login card; 44px tall on touch like every control (ADR-0048).
+const wideBtn = "flex w-full cursor-pointer items-center justify-center gap-3 rounded-sm px-4 py-2.5 font-semibold disabled:cursor-progress disabled:opacity-60 max-[680px]:min-h-11";
+const primaryBtn = `${wideBtn} bg-storm-primary-fill text-white hover:bg-storm-primary-fill-hover`;
+const outlineBtn = `${wideBtn} text-storm-text shadow-[inset_0_0_0_1px_var(--color-storm-border-control)] hover:bg-storm-raised hover:shadow-[inset_0_0_0_1px_var(--color-storm-border-strong)]`;
+const textBtn = "cursor-pointer rounded-sm text-storm-primary hover:underline";
+const label = "block text-storm-sm font-semibold text-storm-text-secondary";
+
 const explain = (e: unknown) =>
   e instanceof FirebaseError ? (messages[e.code] ?? `Sign-in failed (${e.code}).`) : "Something went wrong.";
 
@@ -66,22 +74,22 @@ export default function Login() {
     });
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-frost px-4">
-      <div className="w-full max-w-sm rounded-lg bg-white p-8 shadow-sm">
-        <a href="/" className="block text-center text-xl font-bold tracking-tight">
-          Closed<span className="text-glacier">Snow</span>
+    <main className="flex min-h-screen items-center justify-center px-4">
+      <div className="w-full max-w-sm rounded-sm border border-storm-border bg-storm-panel p-8 shadow-panel">
+        <a href="/" className="block text-center text-xl font-bold tracking-tight text-storm-text">
+          ClosedSnow
         </a>
 
         {user === undefined ? (
-          <p className="mt-8 text-center text-slate-600">Loading…</p>
+          <p role="status" className="mt-8 text-center text-storm-text-secondary">Loading…</p>
         ) : user ? (
           <div className="mt-8 text-center">
-            <p className="text-slate-600">Signed in as</p>
+            <p className="text-storm-text-secondary">Signed in as</p>
             <p className="font-semibold break-all">{user.email}</p>
-            <a href={next} className="mt-6 block rounded-md bg-glacier px-4 py-2.5 font-semibold text-white hover:bg-glacier-dark">
+            <a href={next} className={`mt-6 ${primaryBtn}`}>
               Continue
             </a>
-            <button onClick={() => { void user.signOut(); }} className="mt-3 text-sm text-glacier hover:underline">
+            <button onClick={() => { void user.signOut(); }} className={`mt-3 text-sm ${textBtn}`}>
               Sign out
             </button>
           </div>
@@ -95,7 +103,7 @@ export default function Login() {
               type="button"
               disabled={busy}
               onClick={() => run(async () => { await signInWithPopup(auth, new GoogleAuthProvider()); window.location.assign(next); })}
-              className="mt-6 flex w-full items-center justify-center gap-3 rounded-md border border-slate-300 px-4 py-2.5 font-semibold hover:bg-slate-50 disabled:opacity-60"
+              className={`mt-6 ${outlineBtn}`}
             >
               <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
                 <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
@@ -106,10 +114,10 @@ export default function Login() {
               Continue with Google
             </button>
 
-            <p className="my-5 text-center text-xs uppercase tracking-wide text-slate-400">or with email</p>
+            <p className="my-5 text-center text-xs uppercase tracking-wide text-storm-text-muted">or with email</p>
 
             <form onSubmit={submit} className="space-y-4">
-              <label className="block text-sm font-medium">
+              <label className={label}>
                 Email
                 <input
                   type="email"
@@ -117,10 +125,10 @@ export default function Login() {
                   autoComplete="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-normal"
+                  className={`${field} font-normal`}
                 />
               </label>
-              <label className="block text-sm font-medium">
+              <label className={label}>
                 Password
                 <input
                   type="password"
@@ -129,15 +137,15 @@ export default function Login() {
                   autoComplete={mode === "login" ? "current-password" : "new-password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2 font-normal"
+                  className={`${field} font-normal`}
                 />
               </label>
-              <p role="alert" className="min-h-5 text-sm text-red-700">{error}</p>
-              {notice && <p role="status" className="text-sm text-green-800">{notice}</p>}
+              <p role="alert" className="min-h-5 text-sm text-storm-critical">{error}</p>
+              {notice && <p role="status" className="text-sm text-storm-positive">{notice}</p>}
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full rounded-md bg-glacier px-4 py-2.5 font-semibold text-white hover:bg-glacier-dark disabled:opacity-60"
+                className={primaryBtn}
               >
                 {mode === "login" ? "Log in" : "Create account"}
               </button>
@@ -147,12 +155,12 @@ export default function Login() {
               <button
                 type="button"
                 onClick={() => { setMode(mode === "login" ? "signup" : "login"); setError(""); setNotice(""); }}
-                className="text-glacier hover:underline"
+                className={textBtn}
               >
                 {mode === "login" ? "Create an account" : "I have an account"}
               </button>
               {mode === "login" && (
-                <button type="button" onClick={reset} className="text-glacier hover:underline">
+                <button type="button" onClick={reset} className={textBtn}>
                   Forgot password?
                 </button>
               )}

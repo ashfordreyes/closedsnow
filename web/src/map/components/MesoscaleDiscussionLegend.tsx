@@ -1,4 +1,4 @@
-import { legendCount, legendHeading, legendList, legendPanel, legendRow } from "../ui";
+import { legendCount, legendHeading, legendList, legendPanel, legendRow } from "../../ui";
 import type { MesoscaleDiscussionCollection } from "../lib/map-overlays";
 
 type MesoscaleDiscussionLegendProps = { collection?: MesoscaleDiscussionCollection | null };

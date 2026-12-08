@@ -1,4 +1,4 @@
-import { legendCount, legendHeading, legendList, legendPanel, legendRow } from "../ui";
+import { legendCount, legendHeading, legendList, legendPanel, legendRow } from "../../ui";
 import { ALERT_KINDS, type AlertCollection, type AlertKind, type AlertTier } from "../lib/alerts";
 
 const ALL_TIERS: readonly AlertTier[] = ["warning", "watch"];

@@ -6,7 +6,7 @@ import "./map/map.css";
 import ChatPanel from "./chat/ChatPanel";
 import LowPowerSync from "./map/components/LowPowerSync";
 import RadarMap, { type MapHandle } from "./map/components/RadarMap";
-import { btnFilled } from "./map/ui";
+import { btnFilled } from "./ui";
 
 // The dashboard: the radar map with the guide chat docked beside it (ADR-0045).
 // Vite cannot bundle MapLibre's inline worker, so load the standalone one as a hashed asset.

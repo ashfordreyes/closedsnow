@@ -11,9 +11,9 @@ const Login = lazy(() => import("./Login"));
 
 function DevLogin() {
   return (
-    <main className="grid min-h-screen place-items-center bg-frost px-4">
-      <p className="max-w-sm rounded-lg bg-white p-8 text-center shadow-sm">
-        Login is skipped in this dev build (<code>VITE_SKIP_LOGIN</code>). <a className="font-semibold text-glacier-dark underline" href="/">Open the dashboard</a>.
+    <main className="grid min-h-screen place-items-center px-4">
+      <p className="max-w-sm rounded-sm border border-storm-border bg-storm-panel p-8 text-center shadow-panel">
+        Login is skipped in this dev build (<code>VITE_SKIP_LOGIN</code>). <a className="font-semibold text-storm-primary underline" href="/">Open the dashboard</a>.
       </p>
     </main>
   );

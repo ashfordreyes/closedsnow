@@ -1,4 +1,4 @@
-import { legendCount, legendHeading, legendList, legendPanel, legendRow } from "../ui";
+import { legendCount, legendHeading, legendList, legendPanel, legendRow } from "../../ui";
 import type { Day1Outlook } from "../lib/map-overlays";
 
 type OutlookLegendProps = { outlook?: Day1Outlook | null };

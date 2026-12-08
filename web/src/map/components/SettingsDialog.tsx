@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useLowPower } from "../lib/low-power";
 import { useUnits, type UnitSystem } from "../lib/units";
-import { btnFilled, btnOutline } from "../ui";
+import { btnFilled, btnOutline } from "../../ui";
 
 const UNIT_CHOICES: { value: UnitSystem; label: string }[] = [
   { value: "metric", label: "Metric" },

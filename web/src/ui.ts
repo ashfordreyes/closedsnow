@@ -1,4 +1,4 @@
-// Shared Tailwind recipes for Storm Watch. Whole class strings, so Tailwind can see them.
+// Shared Tailwind recipes for every page (storm palette, ADR-0055). Whole class strings, so Tailwind can see them.
 // Below 680px (touch) every control grows to at least 44px (ADR-0048).
 export const panel = "bg-storm-scrim backdrop-blur-md border border-storm-border rounded-sm shadow-panel text-storm-text";
 export const btn = "inline-flex cursor-pointer items-center justify-center gap-2 rounded-sm px-3 py-2 text-storm-sm font-semibold max-[680px]:w-auto max-[680px]:min-h-11";

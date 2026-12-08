@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import SettingsDialog from "./SettingsDialog";
 import { api } from "../lib/api";
 import { formatAge, freshness, useDataAges, type Freshness } from "../lib/data-age";
-import { iconBtn } from "../ui";
+import { iconBtn } from "../../ui";
 
 const REFRESH_MS = 60_000;
 /** Ages are computed against the clock, so they must keep ticking between data fetches. */
