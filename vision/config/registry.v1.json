@@ -82,8 +82,6 @@
         "snapshot_url": "https://images.weatherstem.com/skycamera/rockingham/massanutten/cumulus/snapshot.jpg",
         "interval_minutes": 10,
         "max_interval_minutes": 20,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     },
@@ -104,8 +102,6 @@
         "snapshot_url": "https://ftp.resortcams.com/wintergreen/skyline.jpg",
         "interval_minutes": 10,
         "max_interval_minutes": 20,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     },
@@ -126,8 +122,6 @@
         "snapshot_url": "https://ftp.resortcams.com/wintergreen/slopeside.jpg",
         "interval_minutes": 10,
         "max_interval_minutes": 20,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     },
@@ -148,8 +142,6 @@
         "snapshot_url": "https://ftp.resortcams.com/wintergreen/blueridgeexpress.jpg",
         "interval_minutes": 10,
         "max_interval_minutes": 20,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     },
@@ -170,8 +162,6 @@
         "snapshot_url": "https://ftp.resortcams.com/wintergreen/dkgolf.jpg",
         "interval_minutes": 10,
         "max_interval_minutes": 20,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     },
@@ -192,8 +182,6 @@
         "snapshot_url": "https://ftp.resortcams.com/wintergreen/stonycreek.jpg",
         "interval_minutes": 10,
         "max_interval_minutes": 20,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": false,
         "timeout_seconds": 20.0
       }
     }

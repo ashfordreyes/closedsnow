@@ -1,8 +1,8 @@
 """Stage 1 - capture: fetch one live webcam snapshot per camera (ADR-0038).
 
 Frames are saved under ``raw/<resort>/<camera>/YYYY/MM/DD/`` as
-``<resort>_<camera>_<YYYY-MM-DDTHH-MM-SSZ>.jpg`` (UTC).  Night frames are
-skipped by sun elevation, byte-identical repeats are skipped, and frames that
+``<resort>_<camera>_<YYYY-MM-DDTHH-MM-SSZ>.jpg`` (UTC).  Frames are kept day and
+night, byte-identical repeats are skipped, and frames that
 are not real images go to ``quarantine/`` with a reason file.
 
 Nothing is fetched unless the registry holds a ``capture.snapshot_url``.  A
@@ -17,7 +17,6 @@ from datetime import datetime, timedelta, timezone
 import hashlib
 from io import BytesIO
 import json
-import math
 from pathlib import Path
 import random
 from typing import Callable
@@ -26,7 +25,7 @@ import urllib.request
 from PIL import Image, UnidentifiedImageError
 
 from .paths import ProjectPaths
-from .registry import CameraConfig, ConfigurationRegistry, ResortConfig
+from .registry import CameraConfig, ConfigurationRegistry
 
 USER_AGENT = "ClosedSnow-capture/1.0 (hobby snow-conditions project; polite 15-minute polling)"
 MAX_FRAME_BYTES = 20 * 1024 * 1024
@@ -43,29 +42,6 @@ def http_fetch(url: str, user_agent: str, timeout: float) -> bytes:
     if len(data) > MAX_FRAME_BYTES:
         raise ValueError("snapshot is larger than the 20 MiB limit")
     return data
-
-
-def sun_elevation_deg(latitude: float, longitude: float, when: datetime) -> float:
-    """Approximate solar elevation in degrees (NOAA low-precision formula)."""
-
-    when = when.astimezone(timezone.utc)
-    day_of_year = when.timetuple().tm_yday
-    hours = when.hour + when.minute / 60 + when.second / 3600
-    gamma = 2 * math.pi / 365 * (day_of_year - 1 + (hours - 12) / 24)
-    equation_of_time = 229.18 * (
-        0.000075 + 0.001868 * math.cos(gamma) - 0.032077 * math.sin(gamma)
-        - 0.014615 * math.cos(2 * gamma) - 0.040849 * math.sin(2 * gamma)
-    )
-    declination = (
-        0.006918 - 0.399912 * math.cos(gamma) + 0.070257 * math.sin(gamma)
-        - 0.006758 * math.cos(2 * gamma) + 0.000907 * math.sin(2 * gamma)
-        - 0.002697 * math.cos(3 * gamma) + 0.00148 * math.sin(3 * gamma)
-    )
-    true_solar_minutes = (hours * 60 + equation_of_time + 4 * longitude) % 1440
-    hour_angle = math.radians(true_solar_minutes / 4 - 180)
-    lat = math.radians(latitude)
-    cos_zenith = math.sin(lat) * math.sin(declination) + math.cos(lat) * math.cos(declination) * math.cos(hour_angle)
-    return 90.0 - math.degrees(math.acos(max(-1.0, min(1.0, cos_zenith))))
 
 
 def frame_filename(resort_id: str, camera_id: str, captured_at: datetime) -> str:
@@ -93,7 +69,7 @@ def parse_frame_time(path: Path | str) -> datetime:
 class CaptureResult:
     resort_id: str
     camera_id: str
-    status: str  # saved | not_due | skipped_night | skipped_duplicate | quarantined | no_url | error
+    status: str  # saved | not_due | skipped_duplicate | quarantined | no_url | error
     path: str | None = None
     detail: str = ""
 
@@ -105,16 +81,6 @@ class CaptureResult:
             "path": self.path,
             "detail": self.detail,
         }
-
-
-def _is_daylight(resort: ResortConfig, camera: CameraConfig, now: datetime) -> bool:
-    if not camera.capture.daylight_only:
-        return True
-    if resort.latitude is None or resort.longitude is None:
-        raise ValueError(
-            f"resort {resort.resort_id} needs latitude and longitude in the registry for daylight-only capture"
-        )
-    return sun_elevation_deg(resort.latitude, resort.longitude, now) >= camera.capture.min_sun_elevation_deg
 
 
 def _verify_image(data: bytes) -> tuple[int, int]:
@@ -157,12 +123,10 @@ def _schedule_next(state_file: Path, camera: CameraConfig, now: datetime, rng: r
 
 def capture_camera(
     camera: CameraConfig,
-    resort: ResortConfig,
     paths: ProjectPaths,
     *,
     fetch: Fetcher = http_fetch,
     now: datetime | None = None,
-    force_daylight: bool = False,
     rng: random.Random = random.SystemRandom(),
 ) -> CaptureResult:
     """Capture one frame for one camera and return what happened.
@@ -179,8 +143,6 @@ def capture_camera(
     due_file = paths.raw / camera.resort_id / camera.camera_id / ".next_due"
     if config.max_interval_minutes is not None and not _is_due(due_file, now):
         return CaptureResult(*ident, "not_due", detail="waiting out this camera's random gap")
-    if not force_daylight and not _is_daylight(resort, camera, now):
-        return CaptureResult(*ident, "skipped_night", detail="sun is below the registry's minimum elevation")
     result = _fetch_and_save(camera, paths, config, ident, fetch, now)
     _schedule_next(due_file, camera, now, rng)  # after any fetch attempt, so a failing camera is not hammered
     return result
@@ -220,7 +182,6 @@ def capture_once(
     fetch: Fetcher = http_fetch,
     now: datetime | None = None,
     camera_ids: tuple[str, ...] = (),
-    force_daylight: bool = False,
     rng: random.Random = random.SystemRandom(),
 ) -> list[CaptureResult]:
     results = []
@@ -229,8 +190,7 @@ def capture_once(
             continue
         results.append(
             capture_camera(
-                camera, registry.resorts[camera.resort_id], paths,
-                fetch=fetch, now=now, force_daylight=force_daylight, rng=rng,
+                camera, paths, fetch=fetch, now=now, rng=rng,
             )
         )
     return results
@@ -238,5 +198,5 @@ def capture_once(
 
 __all__ = [
     "CaptureResult", "USER_AGENT", "capture_camera", "capture_once", "frame_filename",
-    "frame_path", "http_fetch", "parse_frame_time", "sun_elevation_deg",
+    "frame_path", "http_fetch", "parse_frame_time",
 ]

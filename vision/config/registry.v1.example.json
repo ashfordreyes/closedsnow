@@ -87,9 +87,7 @@
       ],
       "capture": {
         "snapshot_url": "https://example.invalid/replace-with-confirmed-snapshot.jpg",
-        "interval_minutes": 15,
-        "min_sun_elevation_deg": 5.0,
-        "daylight_only": true
+        "interval_minutes": 15
       }
     }
   ],

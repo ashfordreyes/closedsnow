@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 import json
 
 from conftest import CAMERA, RESORT, noise_jpeg, registry_payload
-from snowmaking.capture import capture_once, frame_filename, frame_path, parse_frame_time, sun_elevation_deg
+from snowmaking.capture import capture_once, frame_filename, frame_path, parse_frame_time
 from snowmaking.registry import ConfigurationRegistry
 
 NOON = datetime(2026, 12, 7, 17, 0, tzinfo=timezone.utc)  # 12:00 local, sun up
@@ -29,13 +29,6 @@ def test_file_naming_and_folder_layout(paths):
     assert parse_frame_time(target) == moment
 
 
-def test_sun_elevation_is_sane():
-    assert sun_elevation_deg(38.4, -78.76, NOON) > 20
-    assert sun_elevation_deg(38.4, -78.76, MIDNIGHT) < -20
-    summer_noon = datetime(2026, 6, 21, 16, 40, tzinfo=timezone.utc)
-    assert 70 < sun_elevation_deg(38.4, -78.76, summer_noon) < 80
-
-
 def test_saves_then_skips_identical_frame_then_saves_new_one(registry, paths):
     first, other = noise_jpeg(1), noise_jpeg(2)
     camera = FakeCamera(first, first, other)
@@ -50,12 +43,9 @@ def test_saves_then_skips_identical_frame_then_saves_new_one(registry, paths):
     assert all("ClosedSnow" in agent for _url, agent in camera.calls)
 
 
-def test_night_frames_are_not_even_fetched(registry, paths):
+def test_night_frames_are_captured_without_a_jitter_gap(registry, paths):
     camera = FakeCamera(noise_jpeg(1))
-    result = capture_once(registry, paths, fetch=camera, now=MIDNIGHT)[0]
-    assert result.status == "skipped_night"
-    assert camera.calls == []
-    assert not paths.raw.exists()
+    assert capture_once(registry, paths, fetch=camera, now=MIDNIGHT)[0].status == "saved"
 
 
 def test_no_url_means_no_request(paths):
@@ -83,7 +73,7 @@ def test_fetch_errors_are_reported_not_raised(registry, paths):
 
 def jittered_registry(**capture) -> ConfigurationRegistry:
     payload = registry_payload()
-    payload["cameras"][0]["capture"].update(interval_minutes=10, max_interval_minutes=20, daylight_only=False, **capture)
+    payload["cameras"][0]["capture"].update(interval_minutes=10, max_interval_minutes=20, **capture)
     return ConfigurationRegistry.from_dict(payload)
 
 

@@ -1,0 +1,33 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "snowmaking capture",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "snowmaking",
+      "args": ["capture"],
+      "python": "${workspaceFolder}/venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    },
+    {
+      "name": "snowmaking (pick command)",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "snowmaking",
+      "args": ["${input:command}"],
+      "python": "${workspaceFolder}/venv/bin/python",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal"
+    }
+  ],
+  "inputs": [
+    {
+      "id": "command",
+      "type": "promptString",
+      "description": "snowmaking subcommand (capture, preprocess, observe, label, ...)",
+      "default": "capture"
+    }
+  ]
+}

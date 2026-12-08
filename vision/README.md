@@ -10,7 +10,7 @@ capture -> preprocess -> label -> dataset -> train (Colab) -> evaluate -> predic
 
 | Stage | Command | What it does |
 | --- | --- | --- |
-| 1 capture | `snowmaking capture --once` | Saves one frame per camera to `raw/<resort>/<camera>/YYYY/MM/DD/…jpg` (UTC names). Skips night (sun elevation), repeats (hash) and non-images (quarantine). |
+| 1 capture | `snowmaking capture --once` | Saves one frame per camera to `raw/<resort>/<camera>/YYYY/MM/DD/…jpg` (UTC names). Captures day and night; skips repeats (hash) and non-images (quarantine). |
 | 2 preprocess | `snowmaking preprocess`, `process-image`, `run-local` | ROI crops from the registry, image checks, optional `--ocr` clock reading, quarantine. |
 | 3 label | `snowmaking label --reviewer YOU` | Desktop tool. Writes `labels/snowmaking_roi_labels.json` with `reviewed_by` and `reviewed_at`. |
 | 3b label scene | `snowmaking label-scene --reviewer YOU` | Desktop tool (ADR-0042). Draw one box around each individual skier (keys `1` skier, `2` snowcat, `3` debris; drag to draw, right-click deletes, `z` undoes, `+`/`-` zoom, Enter confirms the frame and goes next). The skier count is the number of skier boxes; a confirmed frame with none is a real zero. Writes `labels/scene_labels.json`. |

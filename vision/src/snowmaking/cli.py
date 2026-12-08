@@ -245,9 +245,7 @@ def _capture_command(args: argparse.Namespace) -> int:
 
     paths = _paths(args.root)
     registry = _load_registry(args, paths)
-    results = capture_once(
-        registry, paths, camera_ids=tuple(args.camera), force_daylight=args.ignore_daylight
-    )
+    results = capture_once(registry, paths, camera_ids=tuple(args.camera))
     _print_json({"results": [result.to_dict() for result in results]})
     failed = any(result.status in {"error", "quarantined"} for result in results)
     blocked = bool(results) and all(result.status == "no_url" for result in results)
@@ -547,7 +545,6 @@ def build_parser() -> argparse.ArgumentParser:
     capture = commands.add_parser("capture", help="Stage 1: fetch one live snapshot per camera into raw/")
     capture.add_argument("--once", action="store_true", help="Accepted for clarity; capture always runs once (use a timer)")
     capture.add_argument("--camera", action="append", default=[], help="Limit to a camera id (repeatable)")
-    capture.add_argument("--ignore-daylight", action="store_true", help="Capture even when the sun is down")
     capture.add_argument("--registry", help="Reviewed registry bundle")
     capture.add_argument("--root", help="vision/ root")
     capture.set_defaults(handler=_capture_command)

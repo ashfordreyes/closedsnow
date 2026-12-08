@@ -1,0 +1,26 @@
+# Everything needed to run the vision and forecast scripts and their tests in one venv:
+#   uv venv --python 3.12 venv && source venv/bin/activate   (system python3 is 3.14 on Fedora; TensorFlow needs <=3.13)
+#   pip install -r requirements.txt && pip install -e vision --no-deps   (run the CLI as `python -m snowmaking <command>`; VS Code launch.json does this)
+# Mirrors vision/pyproject.toml (core + ocr + ml + dev extras) and forecast/pyproject.toml.
+# Not covered: radar/ and api/ (services with their own pyproject.toml), and system packages
+# (tkinter for the labelers, the tesseract binary for OCR: e.g. `sudo dnf install python3-tkinter tesseract`).
+
+# vision core: capture, preprocess, datasets
+Pillow>=10.4.0
+
+# vision ocr extra: timestamp clock reading
+numpy>=1.26.0
+opencv-python-headless>=4.9.0
+pytesseract>=0.3.10
+
+# vision ml extra: training and prediction
+tensorflow==2.20.*
+
+# forecast: HRRR download to zarr
+zarr<3
+numcodecs
+s3fs
+
+# tests
+pytest>=8
+jsonschema>=4.22

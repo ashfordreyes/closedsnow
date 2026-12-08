@@ -206,8 +206,6 @@ class CaptureConfig:
     snapshot_url: str | None = None
     interval_minutes: int = 15
     max_interval_minutes: int | None = None
-    min_sun_elevation_deg: float = 5.0
-    daylight_only: bool = True
     timeout_seconds: float = 20.0
 
 
@@ -295,7 +293,6 @@ def _capture_config(row: Any) -> "CaptureConfig":
     interval = row.get("interval_minutes", 15)
     if isinstance(interval, bool) or not isinstance(interval, int) or not 1 <= interval <= 1440:
         raise RegistryError(RegistryReason.INVALID_REGISTRY, "capture.interval_minutes must be 1..1440")
-    elevation = _optional_number(row.get("min_sun_elevation_deg", 5.0), "min_sun_elevation_deg", -18.0, 45.0)
     timeout = _optional_number(row.get("timeout_seconds", 20.0), "timeout_seconds", 1.0, 120.0)
     longest = row.get("max_interval_minutes")
     if longest is not None and (
@@ -304,11 +301,7 @@ def _capture_config(row: Any) -> "CaptureConfig":
         raise RegistryError(
             RegistryReason.INVALID_REGISTRY, "capture.max_interval_minutes must be null or interval_minutes..1440"
         )
-    daylight_only = row.get("daylight_only", True)
-    if not isinstance(daylight_only, bool):
-        raise RegistryError(RegistryReason.INVALID_REGISTRY, "capture.daylight_only must be a boolean")
-    return CaptureConfig(url, interval, longest, elevation if elevation is not None else 5.0, daylight_only,
-                         timeout if timeout is not None else 20.0)
+    return CaptureConfig(url, interval, longest, timeout if timeout is not None else 20.0)
 
 
 @dataclass(frozen=True, slots=True)

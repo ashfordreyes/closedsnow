@@ -21,7 +21,7 @@ One repo, one folder per component. Components do not import each other; they us
 
 ## Vision flow
 
-- A systemd timer ticks every 5 minutes and runs `capture` then `observe`; each camera is due at a random 10-20 minute gap and daylight filtering is per camera in the registry (ADR-0043): frames go to `raw/`, checks and the promoted model (or none) write `observations/latest.json`.
+- A systemd timer ticks every 5 minutes and runs `capture` then `observe`; each camera is due at a random 10-20 minute gap, day and night (ADR-0043, ADR-0044): frames go to `raw/`, checks and the promoted model (or none) write `observations/latest.json`.
 - The guide will read that file read-only (`check_webcam`, a follow-up). Training happens on Colab, off the host.
 
 Development: `closedsnow start dev` (mock guide, radar, Vite). Production: `deploy/README.md`. Design source of truth: the Miro board (`docs/miro-board.md`).
