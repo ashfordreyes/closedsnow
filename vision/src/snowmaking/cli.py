@@ -243,8 +243,28 @@ def _load_registry(args: argparse.Namespace, paths):
 def _capture_command(args: argparse.Namespace) -> int:
     from .capture import capture_once
 
+    if args.state == "off":  # before any loading, so a broken registry never blocks stopping
+        from .capture_timer import turn_off
+
+        _print_json(turn_off())
+        return EXIT_OK
     paths = _paths(args.root)
-    registry = _load_registry(args, paths)
+    registry = _load_registry(args, paths)  # also validates the registry before `on` installs a timer
+    if args.state == "on":
+        from .capture_timer import turn_on, watch
+
+        capture_args = ["--root", str(paths.root)]
+        if args.registry:
+            capture_args += ["--registry", str(Path(args.registry).expanduser().resolve())]
+        for camera_id in args.camera:
+            capture_args += ["--camera", camera_id]
+        _print_json(turn_on(capture_args, paths.data_root))
+        if sys.stdout.isatty():  # a person at a terminal gets live updates; scripts get the JSON and return
+            watch(
+                [camera for camera in registry.cameras.values() if not args.camera or camera.camera_id in args.camera],
+                paths.raw,
+            )
+        return EXIT_OK
     results = capture_once(registry, paths, camera_ids=tuple(args.camera))
     _print_json({"results": [result.to_dict() for result in results]})
     failed = any(result.status in {"error", "quarantined"} for result in results)
@@ -542,7 +562,18 @@ def build_parser() -> argparse.ArgumentParser:
     train.add_argument("--root", help="vision/ root")
     train.set_defaults(handler=_train_candidate_command)
 
-    capture = commands.add_parser("capture", help="Stage 1: fetch one live snapshot per camera into raw/")
+    capture = commands.add_parser(
+        "capture",
+        help="Stage 1: fetch one live snapshot per camera into raw/; `capture on`/`off` runs it on a timer",
+    )
+    capture.add_argument(
+        "state",
+        nargs="?",
+        choices=("on", "off"),
+        help="on: run capture every minute as a systemd user timer (each camera fetched at a random "
+        "10-20 min gap) and, in a terminal, print a status line each minute until Ctrl+C; "
+        "off: stop that timer. Omit to capture once now.",
+    )
     capture.add_argument("--once", action="store_true", help="Accepted for clarity; capture always runs once (use a timer)")
     capture.add_argument("--camera", action="append", default=[], help="Limit to a camera id (repeatable)")
     capture.add_argument("--registry", help="Reviewed registry bundle")

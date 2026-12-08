@@ -103,11 +103,22 @@ def _quarantine(paths: ProjectPaths, camera: CameraConfig, now: datetime, data: 
     return target
 
 
-def _is_due(state_file: Path, now: datetime) -> bool:
+def next_due_file(raw_root: Path, resort_id: str, camera_id: str) -> Path:
+    """Where a jittered camera keeps the UTC time of its next fetch."""
+
+    return raw_root / resort_id / camera_id / ".next_due"
+
+
+def read_next_due(state_file: Path) -> datetime | None:
     try:
-        return now >= datetime.fromisoformat(state_file.read_text(encoding="utf-8").strip())
+        return datetime.fromisoformat(state_file.read_text(encoding="utf-8").strip())
     except (OSError, ValueError):
-        return True  # no or unreadable schedule: capture now and write a fresh one
+        return None
+
+
+def _is_due(state_file: Path, now: datetime) -> bool:
+    due = read_next_due(state_file)
+    return due is None or now >= due  # no or unreadable schedule: capture now and write a fresh one
 
 
 def _schedule_next(state_file: Path, camera: CameraConfig, now: datetime, rng: random.Random) -> None:
@@ -140,7 +151,7 @@ def capture_camera(
     config = camera.capture
     if not config.snapshot_url:
         return CaptureResult(*ident, "no_url", detail="capture.snapshot_url is not set in the registry (needs human confirmation)")
-    due_file = paths.raw / camera.resort_id / camera.camera_id / ".next_due"
+    due_file = next_due_file(paths.raw, camera.resort_id, camera.camera_id)
     if config.max_interval_minutes is not None and not _is_due(due_file, now):
         return CaptureResult(*ident, "not_due", detail="waiting out this camera's random gap")
     result = _fetch_and_save(camera, paths, config, ident, fetch, now)
@@ -198,5 +209,5 @@ def capture_once(
 
 __all__ = [
     "CaptureResult", "USER_AGENT", "capture_camera", "capture_once", "frame_filename",
-    "frame_path", "http_fetch", "parse_frame_time",
+    "frame_path", "http_fetch", "next_due_file", "parse_frame_time", "read_next_due",
 ]
