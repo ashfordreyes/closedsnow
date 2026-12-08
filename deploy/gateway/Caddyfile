@@ -4,10 +4,24 @@
 	admin off
 	auto_https off
 	storage file_system /tmp/caddy
+	# Connection limits (ADR-0054). No write timeout: a chat answer can take up to the guide's 90 s turn limit.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 30s
+			idle 2m
+		}
+		max_header_size 32KB
+	}
 }
 
 :8080 {
 	encode zstd gzip
+
+	# The page sends JSON of a few KB at most; the guide refuses anything over 128 KB itself (ADR-0054).
+	request_body {
+		max_size 256KB
+	}
 
 	header {
 		-Server
@@ -24,6 +38,10 @@
 	handle /api/* {
 		reverse_proxy closedsnow-guide:8100 {
 			flush_interval -1
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 120s
+			}
 		}
 	}
 
@@ -31,6 +49,10 @@
 	handle /v1/* {
 		reverse_proxy closedsnow-radar:8000 {
 			header_up x-radar-api-secret {env.RADAR_API_SECRET}
+			transport http {
+				dial_timeout 5s
+				response_header_timeout 60s
+			}
 		}
 	}
 

@@ -10,8 +10,10 @@ from uuid import uuid4
 
 from pydantic_ai import Agent
 from pydantic_ai.mcp import MCPToolset
+from pydantic_ai.usage import UsageLimits
 from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, ToolCallPart, ToolReturnPart, UserPromptPart
 
+from .limits import Limits
 from .numbers import unsupported
 
 DEFAULT_MODEL = "anthropic:claude-sonnet-5-5"
@@ -77,9 +79,13 @@ def _tool_results(messages: list[ModelMessage], start: int) -> tuple[list, list[
 
 
 class Harness:
-    def __init__(self, model, toolsets, log_path: Path | None = None):
+    def __init__(self, model, toolsets, log_path: Path | None = None, limits: Limits | None = None):
         self.agent = Agent(model, toolsets=toolsets)
         self.log_path = log_path
+        limits = limits or Limits()
+        # Caps on one model run, so a looping or verbose model cannot run up the bill (ADR-0054).
+        self.usage_limits = UsageLimits(request_limit=limits.model_requests_per_run, total_tokens_limit=limits.tokens_per_run)
+        self.model_settings = {"max_tokens": limits.max_output_tokens}
 
     async def run(self, messages: list[dict]) -> Turn:
         prompt, history = _history(messages)
@@ -88,7 +94,10 @@ class Harness:
         results: list = []
         start = len(history)
         for attempt in range(2):
-            run = await self.agent.run(prompt, message_history=history, instructions=instructions)
+            run = await self.agent.run(
+                prompt, message_history=history, instructions=instructions,
+                usage_limits=self.usage_limits, model_settings=self.model_settings,
+            )
             usage = run.usage
             turn.input_tokens += usage.input_tokens
             turn.output_tokens += usage.output_tokens

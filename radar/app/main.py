@@ -31,6 +31,7 @@ from .overlays import (
     RasterFrameExpired,
     SnowSquallService,
 )
+from .ratelimit import TokenBucket, client_key
 from .stations import STATIONS
 
 @asynccontextmanager
@@ -68,9 +69,26 @@ def radar_api_secret() -> str:
     return secret
 
 
+# Per-client request budget (ADR-0054). 0 turns it off. Registered before the secret check, so the
+# secret check runs first and only requests that came through the gateway spend tokens.
+RATE_PER_MINUTE = float(os.getenv("RADAR_RATE_PER_MINUTE", "1200"))
+RATE_BURST = int(os.getenv("RADAR_RATE_BURST", "400"))
+rate_limiter = TokenBucket(RATE_PER_MINUTE, RATE_BURST) if RATE_PER_MINUTE > 0 else None
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if rate_limiter is not None and request.url.path != "/healthz":
+        wait = rate_limiter.take(client_key(request.headers, request.client.host if request.client else None))
+        if wait is not None:
+            return JSONResponse(status_code=429, content={"detail": "Too many requests. Slow down and try again."},
+                                headers={"Retry-After": str(max(1, math.ceil(wait)))})
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def require_api_secret(request: Request, call_next):
-    """Keep deployed endpoints behind the Vercel server-side proxy."""
+    """Only the gateway, which adds the secret server-side, may call this service (ADR-0039)."""
     expected = radar_api_secret()
     if not secrets.compare_digest(request.headers.get("x-radar-api-secret", ""), expected):
         return JSONResponse(status_code=401, content={"detail": "Backend rejected the request: API secret mismatch."})
