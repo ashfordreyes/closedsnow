@@ -127,6 +127,18 @@ async def test_map_does_not_move_for_a_failed_answer():
     assert turn.answer == FALLBACK and turn.map_actions == []
 
 
+def test_ir_and_dbz_map_actions():
+    assert tools.set_basemap("goes").model_dump(exclude_none=True) == {"type": "basemap", "basemap": "goes"}
+    assert tools.select_nearest_radar_station("massanutten", "reflectivity").model_dump(exclude_none=True) == {
+        "type": "nearest_station", "resort": "massanutten", "product": "reflectivity"}
+    with pytest.raises(ValueError):
+        tools.set_radar_product("dbz")
+    assert tools.set_radar_elevation(0.5).degrees == 0.5 and tools.set_radar_opacity(0.5).value == 0.5
+    for bad in (lambda: tools.set_radar_elevation(90), lambda: tools.set_radar_opacity(2)):
+        with pytest.raises(ValueError):
+            bad()
+
+
 def test_map_tool_rejects_bad_input():
     with pytest.raises(Exception):
         tools.select_radar_station("not-a-station")

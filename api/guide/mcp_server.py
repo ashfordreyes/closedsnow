@@ -32,9 +32,39 @@ def set_map_layer(layer: tools.MapLayer, on: bool) -> tools.MapAction:
 
 
 @server.tool
-def select_radar_station(station: str) -> tools.MapAction:
-    """Load a NEXRAD radar site on the map by its four-letter id, for example KLWX. The page ignores an unknown id. This only asks."""
-    return tools.select_radar_station(station)
+def select_radar_station(station: str, product: tools.RadarProduct | None = None) -> tools.MapAction:
+    """Load a NEXRAD radar site on the map by its four-letter id, for example KLWX, optionally showing a product. The page ignores an unknown id. This only asks."""
+    return tools.select_radar_station(station, product)
+
+
+@server.tool
+def select_nearest_radar_station(resort: tools.Resort, product: tools.RadarProduct | None = None) -> tools.MapAction:
+    """Load the NEXRAD radar site closest to a resort, optionally showing a product (reflectivity is dBZ). The page picks the site. This only asks."""
+    return tools.select_nearest_radar_station(resort, product)
+
+
+@server.tool
+def set_basemap(basemap: tools.Basemap) -> tools.MapAction:
+    """Change the map's basemap: standard, nasa, satellite, roads, or goes (GOES infrared satellite). The page applies it; this only asks."""
+    return tools.set_basemap(basemap)
+
+
+@server.tool
+def set_radar_product(product: tools.RadarProduct) -> tools.MapAction:
+    """Change the product of the radar site already loaded: reflectivity (dBZ), velocity, spectrum_width, differential_reflectivity, correlation_coefficient. This only asks."""
+    return tools.set_radar_product(product)
+
+
+@server.tool
+def set_radar_elevation(degrees: float) -> tools.MapAction:
+    """Show the radar sweep nearest this elevation angle (0 to 20 degrees) for the product on screen. This only asks."""
+    return tools.set_radar_elevation(degrees)
+
+
+@server.tool
+def set_radar_opacity(value: float) -> tools.MapAction:
+    """Set the radar layer's opacity, 0 (clear) to 1 (solid). This only asks."""
+    return tools.set_radar_opacity(value)
 
 
 if __name__ == "__main__":

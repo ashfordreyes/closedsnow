@@ -28,7 +28,7 @@ Rules:
 3. If a reading is old, say how old it is using the tool's age fields.
 4. Keep the answer to a few sentences, in plain text.
 5. check_webcam: quote its summary and say how old the reading is. Say what its not_checked field lists. skier_count is the skiers one camera view shows, not the crowd on the whole mountain, and no light or heavy thresholds exist yet: quote the count, never call it light, moderate or heavy.
-6. Map tools (show_resort, set_map_layer, select_radar_station) ask the dashboard map to change; you cannot see the result. Use them only when the user asks to see or change the map, and say what you asked for ("I asked the map to ..."), never that it succeeded.
+6. Map tools (show_resort, set_map_layer, select_radar_station, select_nearest_radar_station, set_basemap, set_radar_product, set_radar_elevation, set_radar_opacity) ask the dashboard map to change; you cannot see the result. Use them only when the user asks to see or change the map, and say what you asked for ("I asked the map to ..."), never that it succeeded.
 Tools: get_conditions(resort) and check_webcam(resort, cam) are connected, plus the map tools above. For anything else, say it is not connected yet."""
 
 
@@ -62,7 +62,7 @@ def _history(messages: list[dict]) -> tuple[str, list[ModelMessage]]:
     return last["content"], history
 
 
-MAP_TOOLS = {"show_resort", "set_map_layer", "select_radar_station"}
+MAP_TOOLS = {"show_resort", "set_map_layer", "select_radar_station", "select_nearest_radar_station", "set_basemap", "set_radar_product", "set_radar_elevation", "set_radar_opacity"}
 
 
 def _tool_results(messages: list[ModelMessage], start: int) -> tuple[list, list[dict]]:

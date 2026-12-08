@@ -19,14 +19,23 @@ STATION_UTC_OFFSET = timedelta(hours=-5)
 MapLayer = Literal["snow-squall", "composite", "warnings", "watches", "outlook", "mesoscale-discussions", "cape", "state-lines"]
 
 
+Basemap = Literal["standard", "nasa", "satellite", "roads", "goes"]  # goes = GOES infrared
+# Ids from radar/app/radar.py PRODUCTS; reflectivity is dBZ.
+RadarProduct = Literal["reflectivity", "velocity", "spectrum_width", "differential_reflectivity", "correlation_coefficient"]
+
+
 class MapAction(BaseModel):
     """A request for the dashboard's map. The browser applies it; nothing here reads the map."""
 
-    type: Literal["focus", "layer", "station"]
+    type: Literal["focus", "layer", "station", "nearest_station", "basemap", "product", "elevation", "opacity"]
     resort: Resort | None = None
     layer: MapLayer | None = None
     on: bool | None = None
     station: str | None = Field(default=None, pattern=r"^[A-Z0-9]{4}$")
+    basemap: Basemap | None = None
+    product: RadarProduct | None = None
+    degrees: float | None = Field(default=None, ge=0, le=20)
+    value: float | None = Field(default=None, ge=0, le=1)
 
 
 class Conditions(BaseModel):
@@ -211,5 +220,26 @@ def set_map_layer(layer: MapLayer, on: bool) -> MapAction:
     return MapAction(type="layer", layer=layer, on=on)
 
 
-def select_radar_station(station: str) -> MapAction:
-    return MapAction(type="station", station=station.upper())
+def select_radar_station(station: str, product: RadarProduct | None = None) -> MapAction:
+    return MapAction(type="station", station=station.upper(), product=product)
+
+
+def select_nearest_radar_station(resort: Resort, product: RadarProduct | None = None) -> MapAction:
+    """The page picks the site: it holds the station catalog and the resort coordinates."""
+    return MapAction(type="nearest_station", resort=resort, product=product)
+
+
+def set_basemap(basemap: Basemap) -> MapAction:
+    return MapAction(type="basemap", basemap=basemap)
+
+
+def set_radar_product(product: RadarProduct) -> MapAction:
+    return MapAction(type="product", product=product)
+
+
+def set_radar_elevation(degrees: float) -> MapAction:
+    return MapAction(type="elevation", degrees=degrees)
+
+
+def set_radar_opacity(value: float) -> MapAction:
+    return MapAction(type="opacity", value=value)

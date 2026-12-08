@@ -811,9 +811,25 @@ export default function RadarMap({ headerExtra, ref }: { headerExtra?: ReactNode
       } else if (action.type === "layer") {
         const toggle = productToggles.find((item) => item.id === action.layer);
         if (toggle && toggle.active !== action.on) toggle.onToggle();
+      } else if (action.type === "basemap") {
+        chooseBasemap(action.basemap);
+      } else if (action.type === "product") {
+        // sweepForProduct hops to a sweep that carries it (velocity lives only on Doppler cuts).
+        if (frame) selectView(sweepForProduct(frame, frame.selected_sweep, action.product).id, action.product);
+      } else if (action.type === "elevation") {
+        // The sweep nearest the asked elevation that carries the product on screen.
+        const carrying = frame?.sweeps.filter((item) => item.products.includes(frame.selected_product)) ?? [];
+        const nearest = carrying.reduce<Sweep | undefined>((best, item) =>
+          !best || Math.abs(item.elevation_deg - action.degrees) < Math.abs(best.elevation_deg - action.degrees) ? item : best, undefined);
+        if (frame && nearest) selectView(nearest.id, frame.selected_product);
+      } else if (action.type === "opacity") {
+        setOpacity(action.value);
       } else {
-        const next = stations.find((item) => item.id === action.station);
-        if (next) load.current(next, undefined, undefined, true);
+        const resort = action.type === "nearest_station" ? RESORTS.find((item) => item.id === action.resort) : undefined;
+        const next = action.type === "station"
+          ? stations.find((item) => item.id === action.station)
+          : resort && nearestStation(stations, resort.latitude, resort.longitude);
+        if (next) load.current(next, undefined, action.product, true);
       }
     },
   }));

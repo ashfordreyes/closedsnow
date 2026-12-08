@@ -70,12 +70,20 @@ LAYERS = {
 
 
 def map_actions_for(prompt):
-    """Made-up map control so the dashboard can be tried without a model: `show wintergreen`, `turn on cape`."""
+    """Made-up map control so the dashboard can be tried without a model: `show wintergreen`, `turn on cape`, `pull up the ir view with the radar closest to massanutten showing dbz`."""
     actions = []
     if re.search(r"\b(show|go to|zoom|focus)\b", prompt):
         for resort in ("massanutten", "wintergreen"):
             if resort in prompt:
                 actions.append({"type": "focus", "resort": resort})
+    if re.search(r"\b(ir|infrared)\b", prompt):
+        actions.append({"type": "basemap", "basemap": "goes"})
+    if re.search(r"\bradar\b.*\b(closest|nearest)\b|\b(closest|nearest)\b.*\bradar\b", prompt):
+        resort = "wintergreen" if "wintergreen" in prompt else "massanutten"
+        action = {"type": "nearest_station", "resort": resort}
+        if re.search(r"\bdbz\b|reflectivity", prompt):
+            action["product"] = "reflectivity"
+        actions.append(action)
     if re.search(r"\bturn (on|off)\b", prompt):
         on = "turn on" in prompt
         actions += [{"type": "layer", "layer": layer, "on": on} for name, layer in LAYERS.items() if name in prompt]
