@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { loadConversations, saveConversations, storageKey, type Conversation, type StoredMessage } from "./storage";
-import { ChatError, streamChat } from "./stream";
+import type { MapAction, Rating } from "./contract";
+import { ChatError, sendRating, streamChat } from "./stream";
 
 export const PROMPT_LIMIT = 2000;
+/** Share of finished answers that ask "How was this answer?", at most once per conversation (ADR-0049). */
+export const RATING_SAMPLE = 0.2;
 export const SESSION_EXPIRED = "Your session expired. Log in again.";
 
 type ChatUser = {
@@ -24,12 +27,18 @@ function errorForDisplay(error: unknown): NonNullable<StoredMessage["error"]> {
   return { status, message: "The guide could not finish its reply. Try again." };
 }
 
+function asksForRating(messages: readonly StoredMessage[]) {
+  return !messages.some((message) => message.feedback) && Math.random() < RATING_SAMPLE;
+}
+
 function titleFor(prompt: string) {
   const chars = Array.from(prompt.trim().replace(/\s+/g, " "));
   return chars.length > 40 ? `${chars.slice(0, 39).join("")}…` : chars.join("");
 }
 
-export function useChat(user: ChatUser) {
+export function useChat(user: ChatUser, onMapActions?: (actions: MapAction[]) => void) {
+  const mapActions = useRef(onMapActions);
+  mapActions.current = onMapActions;
   const draftKey = `${storageKey(user.uid)}.draft`;
   const selectionKey = `${storageKey(user.uid)}.selected`;
   const [draft, setDraft] = useState(() => {
@@ -109,8 +118,10 @@ export function useChat(user: ChatUser) {
     const history = messages.slice(0, index).filter((message) => !message.error);
     const prompt = history.at(-1)?.content ?? "";
     let content = "";
+    let turnId: string | undefined;
 
-    function finish(error?: StoredMessage["error"]) {
+    /** `complete` is true only when the stream reached [DONE], so a stopped answer is never rated. */
+    function finish(error?: StoredMessage["error"], complete = false) {
       if (request.current !== controller) return;
       request.current = null;
       finishRequest.current = null;
@@ -119,7 +130,13 @@ export function useChat(user: ChatUser) {
       if (latest) {
         const updated = [...latest.messages];
         if (content || error) {
-          updated[index] = { role: "assistant", content, ...(error && { error }) };
+          const rateable = complete && content !== "" && turnId !== undefined;
+          updated[index] = {
+            role: "assistant",
+            content,
+            ...(error && { error }),
+            ...(rateable && { turnId, ...(asksForRating(latest.messages) && { feedback: "ask" as const }) }),
+          };
         } else if (index < updated.length) {
           updated.splice(index, 1);
         }
@@ -137,12 +154,17 @@ export function useChat(user: ChatUser) {
 
     try {
       const token = await user.getIdToken();
-      for await (const delta of streamChat(history, token, controller.signal)) {
+      const onExtension = (extension: { mapActions: MapAction[]; turnId?: string }) => {
+        if (request.current !== controller) return;
+        turnId = extension.turnId ?? turnId;
+        if (extension.mapActions.length) mapActions.current?.(extension.mapActions);
+      };
+      for await (const delta of streamChat(history, token, controller.signal, onExtension)) {
         if (request.current !== controller) return;
         content += delta;
         setPending({ conversationId: id, index, content });
       }
-      finish();
+      finish(undefined, true);
     } catch (error) {
       if (controller.signal.aborted) finish();
       else finish(errorForDisplay(error));
@@ -196,6 +218,18 @@ export function useChat(user: ChatUser) {
     }
   }
 
+  /** Answers the rating prompt under message `index`. A rating is sent first; it throws if the guide refuses it. */
+  async function rate(index: number, choice: Rating | "dismissed") {
+    const id = selected.current;
+    const message = current.current.find((item) => item.id === id)?.messages[index];
+    if (!id || message?.feedback !== "ask") return;
+    if (choice !== "dismissed" && message.turnId) await sendRating(message.turnId, choice, await user.getIdToken());
+    save(current.current.map((item) => item.id !== id ? item : {
+      ...item,
+      messages: item.messages.map((m, i) => (i === index ? { ...m, feedback: choice } : m)),
+    }));
+  }
+
   function newChat() {
     select(null);
     updateDraft("");
@@ -220,6 +254,7 @@ export function useChat(user: ChatUser) {
     storageNotice,
     send,
     retry,
+    rate,
     stop,
     select,
     newChat,

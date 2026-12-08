@@ -1,8 +1,8 @@
 import { useEffect } from "react";
 
-/** The view knows its site and product only after loading: `Storm Watch – <site> <product> · ClosedSnow`. */
+/** The view knows its site and product only after loading: `ClosedSnow – <site> <product>`. */
 export function usePageTitle(detail?: string | null): void {
   useEffect(() => {
-    document.title = `Storm Watch${detail ? ` – ${detail}` : ""} · ClosedSnow`;
+    document.title = detail ? `ClosedSnow – ${detail}` : "ClosedSnow";
   }, [detail]);
 }

@@ -171,7 +171,7 @@ export function addOutlookLayers(instance: MapLibreMap, data: Day1Outlook, visib
   if (source) {
     source.setData(data);
   } else {
-    instance.addSource(DAY1_OUTLOOK_SOURCE, { type: "geojson", data });
+    instance.addSource(DAY1_OUTLOOK_SOURCE, { type: "geojson", data, attribution: "Outlook: NOAA SPC" });
   }
 
   const layout = { visibility: visibility(visible) };
@@ -210,7 +210,7 @@ export function addMesoscaleDiscussionLayers(instance: MapLibreMap, data: Mesosc
   if (source) {
     source.setData(data);
   } else {
-    instance.addSource(MESOSCALE_DISCUSSION_SOURCE, { type: "geojson", data });
+    instance.addSource(MESOSCALE_DISCUSSION_SOURCE, { type: "geojson", data, attribution: "Discussions: NOAA SPC" });
   }
 
   const layout = { visibility: visibility(visible) };

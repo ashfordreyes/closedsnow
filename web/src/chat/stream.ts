@@ -2,9 +2,14 @@ import {
   CHAT_ENDPOINT,
   CHAT_MESSAGE_LIMIT,
   CHAT_MODEL,
+  FEEDBACK_ENDPOINT,
   type ChatErrorBody,
   type ChatMessage,
   type ChatRequest,
+  type FeedbackRequest,
+  type GuideExtension,
+  parseExtension,
+  type Rating,
 } from "./contract";
 
 export class ChatError extends Error {
@@ -23,6 +28,7 @@ export async function* streamChat(
   messages: readonly ChatMessage[],
   token: string | null,
   signal: AbortSignal,
+  onExtension?: (extension: GuideExtension) => void,
 ): AsyncGenerator<string> {
   const body: ChatRequest = {
     model: CHAT_MODEL,
@@ -74,6 +80,7 @@ export async function* streamChat(
           }
           const message = errorMessage(event);
           if (message !== undefined) throw new ChatError(502, message);
+          if (event?.closedsnow) onExtension?.(parseExtension(event.closedsnow));
           const delta = event?.choices?.[0]?.delta?.content;
           if (typeof delta === "string") yield delta;
         }
@@ -87,5 +94,22 @@ export async function* streamChat(
     signal.throwIfAborted();
     if (error instanceof ChatError) throw error;
     throw new ChatError(0, "Could not connect to the guide.");
+  }
+}
+
+/** Sends a rating of one answer. Throws ChatError if the guide does not accept it. */
+export async function sendRating(turnId: string, rating: Rating, token: string | null): Promise<void> {
+  const body: FeedbackRequest = { turn_id: turnId, rating };
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+  let response: Response;
+  try {
+    response = await fetch(FEEDBACK_ENDPOINT, { method: "POST", headers, body: JSON.stringify(body) });
+  } catch {
+    throw new ChatError(0, "Could not connect to the guide.");
+  }
+  if (!response.ok) {
+    const error: unknown = await response.json().catch(() => null);
+    throw new ChatError(response.status, errorMessage(error) ?? "The rating was not saved.");
   }
 }

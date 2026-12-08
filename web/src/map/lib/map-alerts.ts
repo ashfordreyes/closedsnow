@@ -73,7 +73,7 @@ export function addAlertLayers(
 ): void {
   const source = instance.getSource(ALERT_SOURCE) as GeoJSONSource | undefined;
   if (source) source.setData(data);
-  else instance.addSource(ALERT_SOURCE, { type: "geojson", data });
+  else instance.addSource(ALERT_SOURCE, { type: "geojson", data, attribution: "Alerts: NOAA NWS" });
 
   addTierLayers(instance, ALERT_WATCH_FILL_LAYER, ALERT_WATCH_OUTLINE_LAYER, WATCH_KINDS, "watch", visible.watches);
   addTierLayers(instance, ALERT_WARNING_FILL_LAYER, ALERT_WARNING_OUTLINE_LAYER, WARNING_KINDS, "warning", visible.warnings);

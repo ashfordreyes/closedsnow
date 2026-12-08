@@ -82,7 +82,7 @@ export default function StationCombobox({ stations, value, onSelect, disabled }:
 
   return (
     <div className="relative" ref={rootRef}>
-      <label className={`${panelLabel} !mt-3`} htmlFor="station-combobox-input">Site</label>
+      <label className={`${panelLabel} !mt-0`} htmlFor="station-combobox-input">Site</label>
         <input
           id="station-combobox-input"
           className={field}

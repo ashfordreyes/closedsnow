@@ -6,10 +6,13 @@ import json
 import random
 import re
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlsplit
 
 CHAT_PATH = "/api/v1/chat/completions"
+FEEDBACK_PATH = "/api/v1/feedback"
+RATINGS = ("bad", "fine", "good")
 WEBCAM_PATH = "/api/mock/webcam.svg"
 MODEL = "closedsnow-guide"
 LABEL = "(Mock answer, made-up numbers.)"
@@ -60,6 +63,25 @@ def answer_for(prompt):
     return f"{LABEL}\n\n{answer}\n\n![Mock summit cam, 9:40 AM]({WEBCAM_PATH})"
 
 
+LAYERS = {
+    "snow squall": "snow-squall", "radar": "composite", "warnings": "warnings", "watches": "watches",
+    "outlook": "outlook", "discussions": "mesoscale-discussions", "cape": "cape", "state lines": "state-lines",
+}
+
+
+def map_actions_for(prompt):
+    """Made-up map control so the dashboard can be tried without a model: `show wintergreen`, `turn on cape`."""
+    actions = []
+    if re.search(r"\b(show|go to|zoom|focus)\b", prompt):
+        for resort in ("massanutten", "wintergreen"):
+            if resort in prompt:
+                actions.append({"type": "focus", "resort": resort})
+    if re.search(r"\bturn (on|off)\b", prompt):
+        on = "turn on" in prompt
+        actions += [{"type": "layer", "layer": layer, "on": on} for name, layer in LAYERS.items() if name in prompt]
+    return actions
+
+
 def error_body(message):
     return {"error": {"message": message}}
 
@@ -102,7 +124,8 @@ class GuideHandler(BaseHTTPRequestHandler):
             self.error_reply(404, "Unknown endpoint.")
 
     def do_POST(self):
-        if urlsplit(self.path).path != CHAT_PATH:
+        path = urlsplit(self.path).path
+        if path not in (CHAT_PATH, FEEDBACK_PATH):
             self.error_reply(404, "Unknown endpoint.")
             return
         scheme, _, token = self.headers.get("Authorization", "").partition(" ")
@@ -116,6 +139,9 @@ class GuideHandler(BaseHTTPRequestHandler):
             request = json.loads(self.rfile.read(length))
         except (ValueError, UnicodeError):
             self.error_reply(400, "Send a valid JSON request body.")
+            return
+        if path == FEEDBACK_PATH:
+            self.feedback(request)
             return
         if not isinstance(request, dict) or request.get("model") != MODEL or request.get("stream") is not True:
             self.error_reply(400, "Use model closedsnow-guide with stream set to true.")
@@ -132,6 +158,15 @@ class GuideHandler(BaseHTTPRequestHandler):
         else:
             self.stream(prompt)
 
+    def feedback(self, request):
+        """Accepts a well-formed rating and keeps nothing (the real guide stores it, ADR-0049)."""
+        turn_id = request.get("turn_id") if isinstance(request, dict) else None
+        if not (isinstance(turn_id, str) and re.fullmatch(r"[0-9a-f]{32}", turn_id)) or request.get("rating") not in RATINGS:
+            self.error_reply(400, "Send a turn_id and a rating of bad, fine or good.")
+            return
+        self.send_response(204)
+        self.end_headers()
+
     def event(self, data):
         self.wfile.write(f"data: {data}\n\n".encode())
         self.wfile.flush()
@@ -141,6 +176,10 @@ class GuideHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
         self.send_header("Cache-Control", "no-cache")
         self.end_headers()
+        extension = {"turn_id": uuid.uuid4().hex}
+        if actions := map_actions_for(prompt):
+            extension["map_actions"] = actions
+        self.event(json.dumps({"choices": [{"delta": {}}], "closedsnow": extension}))
         for index, word in enumerate(re.findall(r"\S+\s*", answer_for(prompt))):
             if index == 4 and "!midstream" in prompt:
                 self.event(json.dumps(error_body("The mock guide failed during streaming.")))

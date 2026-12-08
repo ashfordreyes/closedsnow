@@ -87,10 +87,80 @@ def test_contract(datasets):
     assert chat(client).status_code == 401
     r = chat(client, headers={"Authorization": "Bearer x"})
     assert r.status_code == 200 and r.text.rstrip().endswith("data: [DONE]")
-    text = "".join(json.loads(l[6:])["choices"][0]["delta"]["content"] for l in r.text.splitlines() if l.startswith("data: {"))
+    text = "".join(json.loads(l[6:])["choices"][0]["delta"].get("content", "") for l in r.text.splitlines() if l.startswith("data: {"))
     assert text == "Base is 28.4°F."
     assert chat(client, {"messages": []}, {"Authorization": "Bearer x"}).status_code == 400
     assert chat(client, {"stream": False}, {"Authorization": "Bearer x"}).status_code == 400
     assert chat(TestClient(create_app(harness("x"), allow_anonymous=False))).status_code == 401  # no verifier: closed
     def reject(t): raise ValueError
     assert chat(TestClient(create_app(harness("x"), verify_token=reject)), headers={"Authorization": "Bearer x"}).status_code == 401
+
+
+def map_model(final):
+    """A model that asks the map to show Wintergreen and turn the snow squall layer on, then answers."""
+    def model(messages, info):
+        if not any(isinstance(p, ToolReturnPart) for m in messages for p in m.parts):
+            return ModelResponse(parts=[
+                ToolCallPart("show_resort", {"resort": "wintergreen"}),
+                ToolCallPart("set_map_layer", {"layer": "snow-squall", "on": True}),
+            ])
+        return ModelResponse(parts=[TextPart(final)])
+
+    return FunctionModel(model)
+
+
+async def test_map_actions_collected_and_streamed():
+    h = Harness(map_model("I asked the map to show Wintergreen."), [MCPToolset(server)])
+    turn = await h.run([{"role": "user", "content": "show wintergreen"}])
+    assert turn.map_actions == [
+        {"type": "focus", "resort": "wintergreen"},
+        {"type": "layer", "layer": "snow-squall", "on": True},
+    ]
+    r = chat(TestClient(create_app(h, allow_anonymous=True)))
+    first = json.loads(r.text.split("\n\n")[0][6:])
+    assert first["closedsnow"]["map_actions"] == turn.map_actions
+
+
+async def test_map_does_not_move_for_a_failed_answer():
+    h = Harness(map_model("It is 99°F."), [MCPToolset(server)])
+    turn = await h.run([{"role": "user", "content": "show wintergreen"}])
+    assert turn.answer == FALLBACK and turn.map_actions == []
+
+
+def test_map_tool_rejects_bad_input():
+    with pytest.raises(Exception):
+        tools.select_radar_station("not-a-station")
+
+
+def feedback(client, body, headers=None):
+    return client.post("/api/v1/feedback", json=body, headers=headers)
+
+
+async def test_turn_is_rated_by_the_id_its_stream_carried(datasets, tmp_path):
+    import sqlite3
+    log = tmp_path / "log.sqlite3"
+    client = TestClient(create_app(harness("Base is 28.4°F.", log=log), verify_token=lambda t: None))
+    auth = {"Authorization": "Bearer x"}
+    first = json.loads(chat(client, headers=auth).text.split("\n\n")[0][6:])
+    turn_id = first["closedsnow"]["turn_id"]
+    assert first["choices"][0]["delta"] == {} and "map_actions" not in first["closedsnow"]
+
+    assert feedback(client, {"turn_id": turn_id, "rating": "good"}).status_code == 401
+    assert feedback(client, {"turn_id": turn_id, "rating": "good"}, auth).status_code == 204
+    assert feedback(client, {"turn_id": turn_id, "rating": "bad"}, auth).status_code == 204  # replaces
+    assert sqlite3.connect(log).execute("select turn_id, rating from ratings").fetchall() == [(turn_id, "bad")]
+    assert feedback(client, {"turn_id": "0" * 32, "rating": "good"}, auth).status_code == 404
+    assert feedback(client, {"turn_id": turn_id, "rating": "great"}, auth).status_code == 400
+    assert feedback(client, {"turn_id": "../x", "rating": "good"}, auth).status_code == 400
+
+
+async def test_logs_written_before_turn_ids_gain_the_column(datasets, tmp_path):
+    import sqlite3
+    log = tmp_path / "log.sqlite3"
+    with sqlite3.connect(log) as db:
+        db.execute("CREATE TABLE turns (ts TEXT, verified INTEGER, retried INTEGER, input_tokens INTEGER, "
+                   "output_tokens INTEGER, cost_usd REAL, tool_calls TEXT, unsupported TEXT)")
+        db.execute("INSERT INTO turns VALUES ('2026-12-01T00:00:00+00:00', 1, 0, 1, 1, NULL, '[]', '[]')")
+    turn = await harness("Base is 28.4°F.", log=log).run([{"role": "user", "content": "hi"}])
+    rows = sqlite3.connect(log).execute("select id from turns order by ts").fetchall()
+    assert rows == [(None,), (turn.id,)]

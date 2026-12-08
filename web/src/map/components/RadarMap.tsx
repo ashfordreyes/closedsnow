@@ -1,17 +1,18 @@
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import AlertLegend from "./AlertLegend";
-import BasemapPicker, { type Basemap } from "./BasemapPicker";
+import BasemapPicker, { BASEMAP_LABELS, type Basemap } from "./BasemapPicker";
 import CapeLegend from "./CapeLegend";
+import ControlPanel from "./ControlPanel";
+import { ICONS } from "./Icon";
 import FeatureProgress, { type FeatureProgressState } from "./FeatureProgress";
 import Masthead from "./Masthead";
 import MesoscaleDiscussionLegend from "./MesoscaleDiscussionLegend";
 import OutlookLegend from "./OutlookLegend";
 import ProductLegend from "./ProductLegend";
 import ProductPicker, { type ProductToggle } from "./ProductPicker";
-import SiteFooter from "./SiteFooter";
 import SnowSquallLegend from "./SnowSquallLegend";
 import StationCombobox from "./StationCombobox";
 import StatusMessage from "./StatusMessage";
@@ -20,7 +21,8 @@ import { addAlertLayers, alertOverlayAnchor, visibleAlertLayers } from "../lib/m
 import { api, responseError, sweepBounds, sweepLabel, tileTemplate, type Frame, type ProductInfo, type Station, type Sweep } from "../lib/api";
 import { ESRI_IMAGERY_TILES, ESRI_ROADS_TILES, defaultBaseStyle, viirsDate, viirsTiles } from "../lib/basemaps";
 import { RESORTS, RESORT_VIEW, nearestStation } from "../lib/resorts";
-import { btnOutline, field, panel, panelLabel, panelValue } from "../ui";
+import type { MapAction } from "../../chat/contract";
+import { btnOutline, field, panelLabel, panelValue } from "../ui";
 import { beamHeightM, destinationPoint, groundRangeAndBearing } from "../lib/beam";
 import { goesSectorForView, type GoesFrame, type GoesSector } from "../lib/goes";
 import {
@@ -67,6 +69,7 @@ const MESOSCALE_DISCUSSION_POLL_MS = 120_000;
 const SNSQ_POLL_MS = 300_000;
 const COMPOSITE_POLL_MS = 120_000;
 const COMPOSITE_LABEL = "MRMS composite reflectivity";
+const SCAN_TIME = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: "UTC" });
 
 /** Range rings and azimuth spokes around a station, as GeoJSON.
  *
@@ -143,7 +146,10 @@ function sweepForProduct(frame: Frame, currentSweepId: string, productId: string
   return candidates.reduce((best, item) => (item.elevation_deg < best.elevation_deg ? item : best), candidates[0]) ?? current;
 }
 
-export default function RadarMap() {
+/** What the page can ask of the map; the guide's map tools end up here (ADR-0046). */
+export type MapHandle = { apply: (action: MapAction) => void };
+
+export default function RadarMap({ headerExtra, ref }: { headerExtra?: ReactNode; ref?: Ref<MapHandle> }) {
   const mapElement = useRef<HTMLDivElement>(null);
   const map = useRef<MapLibreMap | null>(null);
   // A monotonic ticket so a slow earlier response can never overwrite a newer selection.
@@ -403,7 +409,7 @@ export default function RadarMap() {
   useEffect(() => {
     if (!mapElement.current) return;
     // Attribution is relocated to the bottom-left so it owns a region of its own; the
-    // bottom-right corner belongs to the product legend and the data-source line.
+    // bottom-right corner belongs to the legends.
     const lowPower = readLowPower();
     // Low power: render at 1x device pixels (4x fewer fragments on HiDPI), skip tile cross-fades
     // and keep a smaller tile cache.
@@ -758,7 +764,6 @@ export default function RadarMap() {
     degraded: snowSquall.status === "stale", note: snowSquall.status === "stale" ? spcNote : undefined,
   } : null);
 
-  const sweep = frame?.sweeps.find((item) => item.id === frame.selected_sweep);
   const product = frame?.products.find((item) => item.id === frame.selected_product);
   const selectedProduct = frame?.selected_product ?? null;
   useEffect(() => {
@@ -775,8 +780,7 @@ export default function RadarMap() {
   // current sweep (as this used to) meant it could never appear from the default
   // surveillance sweep. Selecting an unlisted-for-this-sweep product hops sweeps instead.
   const products = frame?.products ?? [];
-  const scanTime = frame ? `${frame.observed_at.slice(0, 10)} ${frame.observed_at.slice(11, 19)}Z` : "—";
-  const status = error || (loadingFrame ? "Fetching latest volume…" : tilesPending ? "Rendering tiles…" : station ? "" : "No site selected.");
+  const status = error || (loadingFrame ? "Fetching latest volume…" : tilesPending ? "Rendering tiles…" : station ? "" : "Choose a radar site above, or click one on the map.");
   const visibleAlertTiers: AlertTier[] = [];
   if (showWarnings) visibleAlertTiers.push("warning");
   if (showWatches) visibleAlertTiers.push("watch");
@@ -790,15 +794,29 @@ export default function RadarMap() {
     showComposite ? compositeError : "",
   ].filter(Boolean);
   const productToggles: ProductToggle[] = [
-    { id: "snow-squall", label: "SPC snow squall parameter", active: showSnowSquall, onToggle: () => setShowSnowSquall((current) => !current) },
-    { id: "composite", label: COMPOSITE_LABEL, active: showComposite, onToggle: () => setShowComposite((current) => !current) },
-    { id: "warnings", label: "NWS warnings (TOR/SVR)", active: showWarnings, onToggle: () => setShowWarnings((current) => !current) },
-    { id: "watches", label: "NWS watches (TOR/SVR)", active: showWatches, onToggle: () => setShowWatches((current) => !current) },
-    { id: "outlook", label: "SPC Day 1 convective outlook", active: showOutlook, onToggle: () => setShowOutlook((current) => !current) },
-    { id: "mesoscale-discussions", label: "SPC mesoscale discussions", active: showMesoscaleDiscussion, onToggle: () => setShowMesoscaleDiscussion((current) => !current) },
-    { id: "cape", label: "SPC MLCAPE", active: showCape, onToggle: () => setShowCape((current) => !current) },
-    { id: "state-lines", label: "State boundaries", active: showStateLines, onToggle: () => setShowStateLines((current) => !current) },
+    { id: "composite", group: "Radar", label: "Composite reflectivity", source: "MRMS", active: showComposite, onToggle: () => setShowComposite((current) => !current) },
+    { id: "warnings", group: "Hazards", label: "Warnings (TOR/SVR)", source: "NWS", active: showWarnings, onToggle: () => setShowWarnings((current) => !current) },
+    { id: "watches", group: "Hazards", label: "Watches (TOR/SVR)", source: "NWS", active: showWatches, onToggle: () => setShowWatches((current) => !current) },
+    { id: "outlook", group: "Hazards", label: "Day 1 convective outlook", source: "SPC", active: showOutlook, onToggle: () => setShowOutlook((current) => !current) },
+    { id: "mesoscale-discussions", group: "Hazards", label: "Mesoscale discussions", source: "SPC", active: showMesoscaleDiscussion, onToggle: () => setShowMesoscaleDiscussion((current) => !current) },
+    { id: "snow-squall", group: "Atmosphere", label: "Snow squall parameter", source: "SPC", active: showSnowSquall, onToggle: () => setShowSnowSquall((current) => !current) },
+    { id: "cape", group: "Atmosphere", label: "Instability (MLCAPE)", source: "SPC", active: showCape, onToggle: () => setShowCape((current) => !current) },
+    { id: "state-lines", group: "Reference", label: "State lines", active: showStateLines, onToggle: () => setShowStateLines((current) => !current) },
   ];
+  useImperativeHandle(ref, () => ({
+    apply(action) {
+      if (action.type === "focus") {
+        const resort = RESORTS.find((item) => item.id === action.resort);
+        if (resort) map.current?.flyTo({ center: [resort.longitude, resort.latitude], zoom: 10 });
+      } else if (action.type === "layer") {
+        const toggle = productToggles.find((item) => item.id === action.layer);
+        if (toggle && toggle.active !== action.on) toggle.onToggle();
+      } else {
+        const next = stations.find((item) => item.id === action.station);
+        if (next) load.current(next, undefined, undefined, true);
+      }
+    },
+  }));
   // The legend describes Level II once a site is loaded, else the composite beneath it.
   const legendProduct: ProductInfo | undefined = product
     ?? (showComposite && composite ? { ...composite.product, label: COMPOSITE_LABEL } : undefined);
@@ -806,23 +824,86 @@ export default function RadarMap() {
   const tooltipFlipX = typeof window !== "undefined" && tooltip ? tooltip.x > window.innerWidth - 200 : false;
   const tooltipFlipY = typeof window !== "undefined" && tooltip ? tooltip.y > window.innerHeight - 200 : false;
 
+  // What a closed control section shows in its header.
+  const radarSummary = station ? `${station.id}${product ? ` · ${product.id}` : ""}` : "No site";
+  const overlaySummary = layerErrors.length ? "Error" : `${productToggles.filter((toggle) => toggle.active).length} on`;
+
   const backendDown = statusDown || catalogFailed;
   const retry = () => {
     setRetryKey((key) => key + 1);
     if (map.current) void loadCatalog.current(map.current);
   };
-  const readoutTerm = "text-xs text-storm-text-muted";
-  const readoutRow = "flex justify-between gap-4 border-b border-storm-border-subtle py-2 last:border-b-0";
   const tooltipRow = "flex items-baseline justify-between gap-3 text-storm-text [&:not(:last-child)]:mb-1 [&>span:first-child]:font-sans [&>span:first-child]:text-storm-text-muted [&>span:last-child]:text-storm-sm";
 
   return (
-    <main className="storm group/s relative min-h-dvh overflow-hidden bg-storm-canvas text-storm-text max-[680px]:overflow-auto max-[680px]:[&:is([data-progress])]:pb-[var(--feature-progress-height)]" data-progress={progress ? "" : undefined}>
+    <main className="storm group/s flex h-dvh flex-col overflow-hidden bg-storm-canvas text-storm-text" data-progress={progress ? "" : undefined}>
       <Masthead
         onRefresh={station ? () => load.current(station, frame?.selected_sweep, frame?.selected_product, false) : undefined}
         onBackendDown={setStatusDown}
         retryKey={retryKey}
-      />
-      <div id="map" ref={mapElement} aria-label="Interactive radar station map" className="z-0 h-dvh w-full max-[680px]:h-[52dvh]" />
+      >
+        {headerExtra}
+      </Masthead>
+      <h1 className="sr-only">Radar map</h1>
+      {/* Regions (ADR-0048): the control panel docks left on desktop and becomes a bottom
+          sheet on phones (column-reverse puts it under the map); the map fills the rest. */}
+      <div className="flex min-h-0 flex-1 max-[680px]:flex-col-reverse">
+        <ControlPanel initiallyOpen={["radar", "overlays"]} sections={[
+          { id: "radar", title: "Radar", icon: ICONS.radar, summary: radarSummary, content: (<>
+        <StationCombobox stations={stations} value={station} onSelect={(next) => load.current(next)} disabled={loadingFrame} />
+        {frame && (
+          <p className="mt-2 flex justify-between gap-4 text-xs text-storm-text-muted">
+            Scan time <time dateTime={frame.observed_at} className="font-mono text-storm-text-secondary">{SCAN_TIME.format(new Date(frame.observed_at))} UTC</time>
+          </p>
+        )}
+        {backendDown && (
+          <div>
+            <StatusMessage variant="error">Map data is unavailable right now.</StatusMessage>
+            <button type="button" className={`${btnOutline} mt-2`} onClick={retry}>Retry</button>
+          </div>
+        )}
+        {!backendDown && status && <StatusMessage variant={error ? "error" : "info"}>{status}</StatusMessage>}
+        {frame && station && (
+          <>
+            <label className={panelLabel} htmlFor="plan-elevation">Elevation</label>
+            <select className={`${field} storm-select`} id="plan-elevation" value={frame.selected_sweep} disabled={loadingFrame}
+              onChange={(event) => selectView(event.target.value, frame.selected_product)}>
+              {frame.sweeps.map((item) => <option key={item.id} value={item.id}>{sweepLabel(item, units)}</option>)}
+            </select>
+            <label className={panelLabel} htmlFor="plan-product">Product</label>
+            <select className={`${field} storm-select`} id="plan-product" value={frame.selected_product} disabled={loadingFrame}
+              onChange={(event) => selectView(sweepForProduct(frame, frame.selected_sweep, event.target.value).id, event.target.value)}>
+              {products.map((item) => {
+                const target = sweepForProduct(frame, frame.selected_sweep, item.id);
+                const hop = target.id !== frame.selected_sweep;
+                return <option key={item.id} value={item.id}>{item.label}{hop ? ` · ${target.elevation_deg.toFixed(1)}° ${target.mode === "doppler" ? "CD" : "CS"}` : ""}</option>;
+              })}
+            </select>
+            <label className={panelLabel} htmlFor="plan-opacity">Opacity <span className={panelValue}>{Math.round(opacity * 100)}%</span></label>
+            <input className="storm-range mt-2 block w-full accent-storm-primary" id="plan-opacity" type="range" min={0} max={1} step={0.05} value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} />
+          </>
+        )}
+          </>) },
+          { id: "overlays", title: "Overlays", icon: ICONS.layers, summary: overlaySummary, content: <ProductPicker toggles={productToggles} errors={layerErrors} /> },
+          { id: "basemap", title: "Basemap", icon: ICONS.map, summary: BASEMAP_LABELS[basemap], content: <BasemapPicker value={basemap} onChange={chooseBasemap} /> },
+        ]} />
+        {/* The map area is a size container so the attribution strip can cap its width
+            against the legend column (map.css). */}
+        <div className="relative min-h-0 min-w-0 flex-1 [container-type:size]">
+          <div id="map" ref={mapElement} aria-label="Interactive radar station map" className="h-full w-full" />
+          {/* Legends for the active layers float bottom-right over the map (top-right on phones,
+              where the attribution strip spans the bottom), scrolling if they outgrow it. */}
+          <div className="absolute bottom-[var(--gutter)] right-[var(--gutter)] z-10 flex max-h-[calc(100%-var(--gutter)*2)] w-[min(var(--overlay-rail-width),calc(100%-var(--gutter)*2))] flex-col items-end gap-2 overflow-y-auto overscroll-contain group-data-[progress]/s:bottom-[calc(var(--gutter)+var(--feature-progress-height))] group-data-[progress]/s:max-h-[calc(100%-var(--gutter)*2-var(--feature-progress-height))] max-[680px]:bottom-auto max-[680px]:top-[var(--gutter)] max-[680px]:max-h-[45%] max-[680px]:w-[min(220px,calc(100%-var(--gutter)*2))]">
+            {(showWarnings || showWatches) && <AlertLegend alerts={alerts} visibleTiers={visibleAlertTiers} />}
+            {showOutlook && <OutlookLegend outlook={outlook} />}
+            {showCape && <CapeLegend frame={cape} />}
+            {showSnowSquall && <SnowSquallLegend frame={snowSquall} />}
+            {showMesoscaleDiscussion && <MesoscaleDiscussionLegend collection={mesoscaleDiscussion} />}
+            <ProductLegend product={legendProduct} />
+          </div>
+          <FeatureProgress progress={progress} />
+        </div>
+      </div>
       {tooltip && (
         <div
           className="pointer-events-none fixed z-[25] whitespace-nowrap rounded-xs border border-storm-border bg-storm-panel p-2 font-mono text-xs shadow-panel"
@@ -844,63 +925,6 @@ export default function RadarMap() {
           )}
         </div>
       )}
-      <aside
-        className={`${panel} fixed left-[var(--gutter)] top-[calc(var(--masthead-height)+var(--gutter))] z-20 max-h-[calc(100dvh-var(--masthead-height)-var(--gutter)*2-var(--attribution-strip))] w-[var(--rail-width)] overflow-y-auto overscroll-contain p-4 focus:outline-none group-data-[progress]/s:max-h-[calc(100dvh-var(--masthead-height)-var(--gutter)*2-var(--attribution-strip)-var(--feature-progress-height))] max-[680px]:static max-[680px]:max-h-none max-[680px]:w-auto max-[680px]:overflow-visible max-[680px]:rounded-none max-[680px]:border-x-0 max-[680px]:border-b-0 max-[680px]:shadow-none`}
-        id="main-content" tabIndex={-1} aria-labelledby="readout-title"
-      >
-        <div className="font-mono text-xs font-semibold text-storm-text-muted">{station?.id ?? "Plan view"}</div>
-        <h1 id="readout-title" className="mb-3 mt-1 text-lg font-bold leading-snug">{station ? station.name : "No site"}</h1>
-        <StationCombobox stations={stations} value={station} onSelect={(next) => load.current(next)} disabled={loadingFrame} />
-        <dl className="mt-3">
-          <div className={readoutRow}><dt className={readoutTerm}>Volume time</dt><dd className="m-0 text-right font-mono text-storm-sm">{scanTime}</dd></div>
-          <div className={readoutRow}><dt className={readoutTerm}>Elevation</dt><dd className="m-0 text-right font-mono text-storm-sm">{sweep ? `${sweep.elevation_deg.toFixed(1)}° ${sweep.mode === "doppler" ? "CD" : "CS"}` : "—"}</dd></div>
-          <div className={readoutRow}><dt className={readoutTerm}>Product</dt><dd className="m-0 text-right font-mono text-storm-sm">{product?.label ?? "—"}</dd></div>
-        </dl>
-        {backendDown && (
-          <div>
-            <StatusMessage variant="error">Storm Watch data is unavailable right now.</StatusMessage>
-            <button type="button" className={`${btnOutline} mt-2`} onClick={retry}>Retry</button>
-          </div>
-        )}
-        {!backendDown && status && <StatusMessage variant={error ? "error" : "info"}>{status}</StatusMessage>}
-        {frame && station && (
-          <>
-            <label className={panelLabel} htmlFor="plan-elevation">Elevation</label>
-            <select className={`${field} storm-select`} id="plan-elevation" value={frame.selected_sweep} disabled={loadingFrame}
-              onChange={(event) => selectView(event.target.value, frame.selected_product)}>
-              {frame.sweeps.map((item) => <option key={item.id} value={item.id}>{sweepLabel(item, units)}</option>)}
-            </select>
-            <label className={panelLabel} htmlFor="plan-product">Product</label>
-            <select className={`${field} storm-select`} id="plan-product" value={frame.selected_product} disabled={loadingFrame}
-              onChange={(event) => selectView(sweepForProduct(frame, frame.selected_sweep, event.target.value).id, event.target.value)}>
-              {products.map((item) => {
-                const target = sweepForProduct(frame, frame.selected_sweep, item.id);
-                const hop = target.id !== frame.selected_sweep;
-                return <option key={item.id} value={item.id}>{item.label}{hop ? ` · ${target.elevation_deg.toFixed(1)}° ${target.mode === "doppler" ? "CD" : "CS"}` : ""}</option>;
-              })}
-            </select>
-          </>
-        )}
-        <label className={panelLabel} htmlFor="plan-opacity">Level II opacity <span className={panelValue}>{Math.round(opacity * 100)}%</span></label>
-        <input className="storm-range mt-2 block w-full accent-storm-primary" id="plan-opacity" type="range" min={0} max={1} step={0.05} value={opacity} onChange={(event) => setOpacity(Number(event.target.value))} />
-      </aside>
-      {/* One flow container owns the bottom-right region: the product picker grows to fill
-          whatever space the legend/credit stack below it doesn't need, so the picker
-          lengthens or shortens with alert activity while that stack never moves. */}
-      <div className="fixed bottom-[var(--gutter)] right-[var(--gutter)] top-[calc(var(--masthead-height)+var(--gutter))] z-20 flex max-h-[calc(100dvh-var(--masthead-height)-var(--gutter)*2-var(--attribution-strip))] w-[var(--overlay-rail-width)] flex-col gap-2 group-data-[progress]/s:bottom-[calc(var(--gutter)+var(--feature-progress-height))] max-[680px]:static max-[680px]:max-h-none max-[680px]:w-auto">
-        <ProductPicker toggles={productToggles} errors={layerErrors} />
-        <div className="flex max-h-[60%] w-full flex-none flex-col items-end gap-2 overflow-y-auto overscroll-contain max-[680px]:max-h-none max-[680px]:p-4">
-          {(showWarnings || showWatches) && <AlertLegend alerts={alerts} visibleTiers={visibleAlertTiers} />}
-          {showOutlook && <OutlookLegend outlook={outlook} />}
-          {showCape && <CapeLegend frame={cape} />}
-          {showSnowSquall && <SnowSquallLegend frame={snowSquall} />}
-          {showMesoscaleDiscussion && <MesoscaleDiscussionLegend collection={mesoscaleDiscussion} />}
-          <ProductLegend product={legendProduct} />
-          <SiteFooter source={product ? "NOAA NEXRAD Level II" : showComposite ? "NOAA MRMS" : undefined} />
-        </div>
-      </div>
-      <BasemapPicker value={basemap} onChange={chooseBasemap} />
-      <FeatureProgress progress={progress} />
     </main>
   );
 }
@@ -915,7 +939,7 @@ function showRadar(instance: MapLibreMap, next: Frame, opacity: number) {
       type: "raster", tiles: [`${api}${next.tile_template}`], tileSize: 256,
       // Without an extent the map requests tiles across the whole viewport, and each one
       // outside radar range still costs a full server-side render.
-      bounds: next.bounds, minzoom: 4, maxzoom: 12,
+      bounds: next.bounds, minzoom: 4, maxzoom: 12, attribution: "Radar: NOAA NEXRAD",
     });
     instance.addLayer(
       { id, type: "raster", source: id, paint: { "raster-opacity": opacity, "raster-resampling": "nearest" } },

@@ -76,8 +76,7 @@ export default function Home() {
             Closed<span className="text-glacier">Snow</span>
           </a>
           <nav aria-label="Main" className="flex items-center gap-5 text-sm font-medium">
-            <a href="/" className="hover:text-glacier">Chat</a>
-            <a href="/map" className="hover:text-glacier">Storm Watch</a>
+            <a href="/" className="hover:text-glacier">Dashboard</a>
             <a href="#features" className="hidden hover:text-glacier sm:inline">Features</a>
             <a href="#faq" className="hidden hover:text-glacier sm:inline">FAQ</a>
             <a href="/login" className="hover:text-glacier">Log in</a>

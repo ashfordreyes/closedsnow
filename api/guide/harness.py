@@ -6,6 +6,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from pydantic_ai import Agent
 from pydantic_ai.mcp import MCPToolset
@@ -27,7 +28,8 @@ Rules:
 3. If a reading is old, say how old it is using the tool's age fields.
 4. Keep the answer to a few sentences, in plain text.
 5. check_webcam: quote its summary and say how old the reading is. Say what its not_checked field lists. skier_count is the skiers one camera view shows, not the crowd on the whole mountain, and no light or heavy thresholds exist yet: quote the count, never call it light, moderate or heavy.
-Tools: get_conditions(resort) and check_webcam(resort, cam) are connected. For anything else, say it is not connected yet."""
+6. Map tools (show_resort, set_map_layer, select_radar_station) ask the dashboard map to change; you cannot see the result. Use them only when the user asks to see or change the map, and say what you asked for ("I asked the map to ..."), never that it succeeded.
+Tools: get_conditions(resort) and check_webcam(resort, cam) are connected, plus the map tools above. For anything else, say it is not connected yet."""
 
 
 def toolset() -> MCPToolset:
@@ -47,6 +49,8 @@ class Turn:
     output_tokens: int = 0
     cost_usd: float | None = None
     unsupported: list[str] = field(default_factory=list)
+    map_actions: list[dict] = field(default_factory=list)
+    id: str | None = None  # set once the turn is logged; the page rates the turn by it (ADR-0049)
 
 
 def _history(messages: list[dict]) -> tuple[str, list[ModelMessage]]:
@@ -56,6 +60,9 @@ def _history(messages: list[dict]) -> tuple[str, list[ModelMessage]]:
         for m in earlier
     ]
     return last["content"], history
+
+
+MAP_TOOLS = {"show_resort", "set_map_layer", "select_radar_station"}
 
 
 def _tool_results(messages: list[ModelMessage], start: int) -> tuple[list, list[dict]]:
@@ -90,6 +97,12 @@ class Harness:
             except Exception:  # unknown model price: leave cost unset rather than guess
                 pass
             found, calls = _tool_results(run.new_messages(), 0)
+            turn.map_actions += [
+                {k: v for k, v in part.content.items() if v is not None}
+                for message in run.new_messages()
+                for part in message.parts
+                if isinstance(part, ToolReturnPart) and part.tool_name in MAP_TOOLS and isinstance(part.content, dict)
+            ]
             results += found
             turn.tool_calls += calls
             turn.answer = run.output
@@ -107,6 +120,7 @@ class Harness:
                 )
         if not turn.verified:
             turn.answer = FALLBACK
+            turn.map_actions = []  # the user is not shown this answer, so the map does not move for it
         self._log(messages, turn)
         return turn
 
@@ -114,13 +128,12 @@ class Harness:
         if self.log_path is None:
             return
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        turn.id = uuid4().hex
         with sqlite3.connect(self.log_path) as db:
+            _schema(db)
             db.execute(
-                "CREATE TABLE IF NOT EXISTS turns (ts TEXT, verified INTEGER, retried INTEGER, "
-                "input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, tool_calls TEXT, unsupported TEXT)"
-            )
-            db.execute(
-                "INSERT INTO turns VALUES (?,?,?,?,?,?,?,?)",
+                "INSERT INTO turns (ts, verified, retried, input_tokens, output_tokens, cost_usd, tool_calls, unsupported, id) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     int(turn.verified),
@@ -130,5 +143,39 @@ class Harness:
                     turn.cost_usd,
                     json.dumps(turn.tool_calls),
                     json.dumps(turn.unsupported),
+                    turn.id,
                 ),
             )
+
+
+RATINGS = ("bad", "fine", "good")
+
+
+def _schema(db: sqlite3.Connection) -> None:
+    db.execute(
+        "CREATE TABLE IF NOT EXISTS turns (ts TEXT, verified INTEGER, retried INTEGER, "
+        "input_tokens INTEGER, output_tokens INTEGER, cost_usd REAL, tool_calls TEXT, unsupported TEXT, id TEXT)"
+    )
+    if "id" not in {row[1] for row in db.execute("PRAGMA table_info(turns)")}:
+        db.execute("ALTER TABLE turns ADD COLUMN id TEXT")  # logs written before ADR-0049
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS turns_id ON turns (id)")
+    db.execute("CREATE TABLE IF NOT EXISTS ratings (turn_id TEXT PRIMARY KEY, ts TEXT, rating TEXT)")
+
+
+def rate_turn(log_path: Path | None, turn_id: str, rating: str) -> bool:
+    """Store a user's rating of a logged turn (a later one replaces it). False if the turn is not in the log.
+    Only the score is kept: no chat text and no user id (ADR-0049)."""
+    if rating not in RATINGS:
+        raise ValueError(rating)
+    if log_path is None or not log_path.exists():
+        return False
+    with sqlite3.connect(log_path) as db:
+        _schema(db)
+        if db.execute("SELECT 1 FROM turns WHERE id = ?", (turn_id,)).fetchone() is None:
+            return False
+        db.execute(
+            "INSERT INTO ratings (turn_id, ts, rating) VALUES (?,?,?) "
+            "ON CONFLICT (turn_id) DO UPDATE SET ts = excluded.ts, rating = excluded.rating",
+            (turn_id, datetime.now(timezone.utc).isoformat(timespec="seconds"), rating),
+        )
+    return True

@@ -79,9 +79,9 @@ Retrieval: DuckDB filters by resort and matching tags, embedding similarity rank
 
 Treat as purple (idea to explore). Do not build without the user's go-ahead.
 
-1. **Response ratings.** Occasionally (or every reply) show a small rating bar after an agent answer, similar to Claude Code's occasional feedback prompt. Use it to gauge what users think.
-2. **User video and photo uploads with a social side.** The CNN's visual confirmation is a main selling point, so host users' GoPro videos and photos. Terms would say uploads may be used as a training dataset in return for free hosting. This gives a free dataset. Needs terms of service, moderation, storage cost and consent design before any work.
-3. **User-submitted notes.** Users contribute notes that are added to the Parquet notes table, making it easier to expand to other mountains. Needs a review step so unreviewed text never reaches the model as "local notes".
+1. **Response ratings.** Built 2026-12-08 (ADR-0049): about 1 in 5 answers asks "How was this answer?" with Bad / Fine / Good, at most once per conversation; only the score and turn id are stored.
+2. **User video and photo uploads with a social side.** The CNN's visual confirmation is a main selling point, so host users' GoPro videos and photos. Terms would say uploads may be used as a training dataset in return for free hosting. This gives a free dataset. Needs terms of service, moderation, storage cost and consent design before any work. **Shelved 2026-12-08 by the user: moderation is the blocker.**
+3. **User-submitted notes.** Users contribute notes that are added to the Parquet notes table, making it easier to expand to other mountains. Needs a review step so unreviewed text never reaches the model as "local notes". **2026-12-08: the user wants this next, as user condition submissions written to a staging area, never straight to Parquet; design not decided yet.**
 
 Note: `vision/README.md` ("Not built yet") holds a separate deferred list for the vision project (candidate training, reservoir monitoring, equipment control). Idea 2 above overlaps with its rule that only human-reviewed labels may train a model, so uploaded videos must not become training labels without review.
 

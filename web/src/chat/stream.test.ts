@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ChatError, streamChat } from "./stream";
+import { ChatError, sendRating, streamChat } from "./stream";
 
 const enc = new TextEncoder();
 
@@ -44,6 +44,24 @@ describe("streamChat", () => {
   it("ignores blank keep-alive lines and comments", async () => {
     mockFetch(sse(["\n\n", ": keep-alive\n\n", delta("a"), "\n", delta("b"), "data: [DONE]\n\n"]));
     expect(await collect()).toEqual(["a", "b"]);
+  });
+
+  it("passes the turn id and valid map actions to the callback and ignores bad ones", async () => {
+    const event = (closedsnow: unknown) => `data: ${JSON.stringify({ choices: [{ delta: {} }], closedsnow })}\n\n`;
+    const turnId = "a".repeat(32);
+    mockFetch(sse([event({ turn_id: turnId, map_actions: [{ type: "focus", resort: "wintergreen" }, { type: "nope" }] }), delta("ok"), "data: [DONE]\n\n"]));
+    const seen: unknown[] = [];
+    const out: string[] = [];
+    for await (const d of streamChat([{ role: "user", content: "x" }], "t", new AbortController().signal, (e) => seen.push(e))) out.push(d);
+    expect(out).toEqual(["ok"]);
+    expect(seen).toEqual([{ turnId, mapActions: [{ type: "focus", resort: "wintergreen" }] }]);
+  });
+
+  it("drops a malformed turn id", async () => {
+    mockFetch(sse([`data: ${JSON.stringify({ choices: [{ delta: {} }], closedsnow: { turn_id: "../x" } })}\n\n`, "data: [DONE]\n\n"]));
+    const seen: unknown[] = [];
+    for await (const _ of streamChat([{ role: "user", content: "x" }], "t", new AbortController().signal, (e) => seen.push(e))) void _;
+    expect(seen).toEqual([{ mapActions: [] }]);
   });
 
   it("does not edit numbers or whitespace", async () => {
@@ -152,5 +170,26 @@ describe("streamChat", () => {
     const signal = new AbortController().signal;
     expect(await collect(undefined, "t", signal)).toEqual(["28°F"]);
     expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].signal).toBe(signal);
+  });
+});
+
+describe("sendRating", () => {
+  it("posts only the turn id and rating with the Bearer header", async () => {
+    const fetchMock = mockFetch(new Response(null, { status: 204 }));
+    await sendRating("b".repeat(32), "good", "tok");
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/feedback");
+    expect(JSON.parse(init.body as string)).toEqual({ turn_id: "b".repeat(32), rating: "good" });
+    expect(new Headers(init.headers).get("Authorization")).toBe("Bearer tok");
+  });
+
+  it("throws a ChatError with the guide's status when it is refused", async () => {
+    mockFetch(new Response(JSON.stringify({ error: { message: "That answer is not in the guide log." } }), { status: 404 }));
+    await expect(sendRating("b".repeat(32), "bad", "tok")).rejects.toMatchObject({ status: 404, message: "That answer is not in the guide log." });
+  });
+
+  it("reports a network failure as status 0", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("offline"); }));
+    await expect(sendRating("b".repeat(32), "fine", null)).rejects.toBeInstanceOf(ChatError);
   });
 });

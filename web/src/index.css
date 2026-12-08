@@ -6,8 +6,8 @@
   --color-glacier-dark: #14518a;
   --color-frost: #eef5fb;
 
-  /* Storm Watch (/map): dark, map-first palette from docs/storm-watch-design.md §2. The map page
-     uses only these; chat keeps the light tokens above. Each is a USWDS system color. */
+  /* Dashboard (/): dark, map-first palette from docs/storm-watch-design.md §2. The map and the chat dock
+     use only these; /about and /login keep the light tokens above. Each is a USWDS system color. */
   --color-storm-canvas: #1b1b1b;          /* gray-90 */
   --color-storm-panel: #2d2e2f;           /* gray-cool-80 */
   --color-storm-raised: #3d4551;          /* gray-cool-70 */

@@ -1,7 +1,12 @@
-import type { ChatMessage } from "./contract";
+import { RATINGS, type ChatMessage, type Rating } from "./contract";
+
+/** "ask" shows the rating buttons under the answer; a rating or "dismissed" means they were answered. */
+export type Feedback = "ask" | Rating | "dismissed";
 
 export type StoredMessage = ChatMessage & {
   error?: { status: number; message: string };
+  turnId?: string;
+  feedback?: Feedback;
 };
 
 export type Conversation = {
@@ -30,11 +35,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isStoredMessage(value: unknown): value is StoredMessage {
   if (!isRecord(value)) return false;
-  const { role, content, error } = value;
+  const { role, content, error, turnId, feedback } = value;
   return (role === "assistant" || role === "user") &&
     typeof content === "string" &&
     (error === undefined ||
-      (isRecord(error) && typeof error.status === "number" && typeof error.message === "string"));
+      (isRecord(error) && typeof error.status === "number" && typeof error.message === "string")) &&
+    (turnId === undefined || typeof turnId === "string") &&
+    (feedback === undefined || feedback === "ask" || feedback === "dismissed" || RATINGS.includes(feedback as Rating));
 }
 
 function isConversation(value: unknown): value is Conversation {

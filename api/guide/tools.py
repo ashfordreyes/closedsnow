@@ -16,6 +16,19 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 STATION_UTC_OFFSET = timedelta(hours=-5)
 
 
+MapLayer = Literal["snow-squall", "composite", "warnings", "watches", "outlook", "mesoscale-discussions", "cape", "state-lines"]
+
+
+class MapAction(BaseModel):
+    """A request for the dashboard's map. The browser applies it; nothing here reads the map."""
+
+    type: Literal["focus", "layer", "station"]
+    resort: Resort | None = None
+    layer: MapLayer | None = None
+    on: bool | None = None
+    station: str | None = Field(default=None, pattern=r"^[A-Z0-9]{4}$")
+
+
 class Conditions(BaseModel):
     resort: Resort
     available: bool
@@ -188,3 +201,15 @@ def check_webcam(resort: Resort, cam: str | None = None, now: datetime | None = 
         not_checked=_not_checked(scene_row),
         image_path=row["image_path"],
     )
+
+
+def show_resort(resort: Resort) -> MapAction:
+    return MapAction(type="focus", resort=resort)
+
+
+def set_map_layer(layer: MapLayer, on: bool) -> MapAction:
+    return MapAction(type="layer", layer=layer, on=on)
+
+
+def select_radar_station(station: str) -> MapAction:
+    return MapAction(type="station", station=station.upper())

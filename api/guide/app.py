@@ -1,4 +1,4 @@
-"""OpenAI-style streaming endpoint with the same contract as bin/mock_guide.py."""
+"""OpenAI-style streaming endpoint and answer ratings, with the same contract as bin/mock_guide.py."""
 
 import json
 import os
@@ -6,11 +6,13 @@ import re
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from .harness import DEFAULT_MODEL, Harness, toolset
+from .harness import DEFAULT_MODEL, RATINGS, Harness, rate_turn, toolset
 
 CHAT_PATH = "/api/v1/chat/completions"
+FEEDBACK_PATH = "/api/v1/feedback"
+TURN_ID = re.compile(r"[0-9a-f]{32}")
 MODEL = "closedsnow-guide"
 MAX_BODY = 1024 * 1024
 LOG_PATH = Path(os.environ.get("GUIDE_LOG_DB", Path(__file__).resolve().parent.parent / "guide-log.sqlite3"))
@@ -50,18 +52,24 @@ def create_app(harness: Harness | None = None, verify_token=None, allow_anonymou
     def healthz():
         return {"status": "ok", "mock": False}
 
+    def refused(request: Request) -> JSONResponse | None:
+        if allow_anonymous:
+            return None
+        scheme, _, token = request.headers.get("authorization", "").partition(" ")
+        if scheme.lower() != "bearer" or not token.strip():
+            return error(401, "A Bearer token is required.")
+        try:
+            if verify_token is None:
+                raise ValueError("no verifier")
+            verify_token(token.strip())
+        except Exception:
+            return error(401, "The session token was not accepted.")
+        return None
+
     @app.post(CHAT_PATH)
     async def chat(request: Request):
-        if not allow_anonymous:
-            scheme, _, token = request.headers.get("authorization", "").partition(" ")
-            if scheme.lower() != "bearer" or not token.strip():
-                return error(401, "A Bearer token is required.")
-            try:
-                if verify_token is None:
-                    raise ValueError("no verifier")
-                verify_token(token.strip())
-            except Exception:
-                return error(401, "The session token was not accepted.")
+        if denied := refused(request):
+            return denied
         raw = await request.body()
         try:
             if not 0 < len(raw) <= MAX_BODY:
@@ -83,11 +91,36 @@ def create_app(harness: Harness | None = None, verify_token=None, allow_anonymou
 
         def events():
             # The number check needs the whole answer, so the verified text is streamed after it passes.
+            extension = {"turn_id": turn.id} if turn.id else {}
+            if turn.map_actions:
+                extension["map_actions"] = turn.map_actions
+            if extension:
+                yield f"data: {json.dumps({'choices': [{'delta': {}}], 'closedsnow': extension})}\n\n"
             for piece in re.findall(r"\S+\s*|\s+", turn.answer):
                 yield f"data: {json.dumps({'choices': [{'delta': {'content': piece}}]})}\n\n"
             yield "data: [DONE]\n\n"
 
         return StreamingResponse(events(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+    @app.post(FEEDBACK_PATH)
+    async def feedback(request: Request):
+        """A Bad/Fine/Good rating of one guide answer, by the turn id its stream carried (ADR-0049)."""
+        if denied := refused(request):
+            return denied
+        raw = await request.body()
+        try:
+            if not 0 < len(raw) <= 1024:
+                raise ValueError
+            body = json.loads(raw)
+        except ValueError:
+            return error(400, "Send a valid JSON request body.")
+        if not isinstance(body, dict) or not isinstance(body.get("turn_id"), str) or not TURN_ID.fullmatch(body["turn_id"]) \
+                or body.get("rating") not in RATINGS:
+            return error(400, "Send a turn_id and a rating of bad, fine or good.")
+        log_path = state["harness"].log_path if state["harness"] is not None else LOG_PATH
+        if not rate_turn(log_path, body["turn_id"], body["rating"]):
+            return error(404, "That answer is not in the guide log.")
+        return Response(status_code=204)
 
     return app
 

@@ -20,4 +20,8 @@ Then `CHAT_BACKEND=http://127.0.0.1:8100 closedsnow start dev` (or `closedsnow c
 | `GUIDE_LOG_DB` | SQLite turn log, default `api/guide-log.sqlite3` |
 | `CLOSEDSNOW_DATASETS` | Station history directory, default `datasets/` |
 
-Built: `get_conditions` (reads the newest row in `datasets/`, so it reports the real age, currently weeks), number check, turn log. Not built: the other five tools, live station feed, webcam photo, notes search, ratings.
+Map control (ADR-0046): `show_resort`, `set_map_layer`, `select_radar_station` return a `MapAction`; the harness sends them as one `closedsnow.map_actions` stream event and the page applies them.
+
+Ratings (ADR-0049): each logged turn gets a random id, sent as `closedsnow.turn_id` in the same event. `POST /api/v1/feedback` with `{"turn_id": ..., "rating": "bad"|"fine"|"good"}` (same Bearer check) stores the score in the log's `ratings` table and returns 204, or 404 for an unknown turn. Only the score is kept: no chat text, no user id.
+
+Built: `get_conditions` (reads the newest row in `datasets/`, so it reports the real age, currently weeks), number check, turn log, answer ratings. Not built: the other five tools, live station feed, webcam photo, notes search.

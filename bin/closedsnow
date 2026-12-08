@@ -241,6 +241,12 @@ def request_chat(target, token, messages=None, *, body=None):
     return open_http(target.rstrip("/") + CHAT_PATH, headers=headers, data=body)
 
 
+def is_extension(event):
+    """The `closedsnow` event (turn id, map actions; ADR-0046, ADR-0049) carries no text."""
+    return isinstance(event, dict) and isinstance(event.get("closedsnow"), dict) and \
+        event.get("choices") == [{"delta": {}}]
+
+
 def read_stream(response, on_delta, on_raw=None):
     verify(response.headers.get_content_type() == "text/event-stream", "Expected text/event-stream.")
     done = False
@@ -265,6 +271,8 @@ def read_stream(response, on_delta, on_raw=None):
             raise ValueError("Invalid JSON in guide stream.") from exc
         if isinstance(event, dict) and "error" in event:
             raise ValueError(error_message(event))
+        if is_extension(event):
+            continue
         try:
             delta = event["choices"][0]["delta"]["content"]
         except (KeyError, IndexError, TypeError) as exc:
@@ -598,6 +606,8 @@ def guide_contract(env, report):
                     error_message(event)
                     verify(saw_delta, "Expected deltas before the mock stream error.")
                     break
+                if is_extension(event):
+                    continue
                 verify(isinstance(event["choices"][0]["delta"]["content"], str), "Expected a string delta.")
                 saw_delta = True
             else:

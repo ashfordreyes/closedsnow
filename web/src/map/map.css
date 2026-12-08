@@ -1,13 +1,13 @@
 /* Storm Watch: only what Tailwind utilities cannot reach. Tokens live in ../index.css. */
 
-/* Region geometry. Every fixed overlay derives its offsets from these, so regions stay
-   separated when one changes size. */
+/* Region geometry (ADR-0048). The masthead, control panel and map are flex siblings; what
+   floats over the map (legends, attribution, progress band) derives its offsets from these. */
 .storm {
   --masthead-height: 56px;
   --gutter: 16px;
-  --rail-width: 340px;
+  --rail-width: 320px;
+  --rail-collapsed-width: 72px;
   --overlay-rail-width: 300px;
-  --attribution-strip: 34px;
   --feature-progress-height: 76px;
   color-scheme: dark;
 }
@@ -53,10 +53,11 @@
   color: var(--color-storm-text-muted);
   font-size: 0.75rem;
   padding: 0.25rem 0.5rem;
-  /* Sources are added at runtime: cap the width at the overlay rail's edge. */
-  max-width: calc(100vw - var(--overlay-rail-width) - var(--gutter) * 3);
+  /* Sources are added at runtime: cap the width at the legend column's edge. `cqw` is the
+     map area (a size container in RadarMap), not the viewport. */
+  max-width: calc(100cqw - var(--overlay-rail-width) - var(--gutter) * 3);
 }
-@media (max-width: 680px) { .storm .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - var(--gutter) * 2); } }
+@media (max-width: 680px) { .storm .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100cqw - var(--gutter) * 2); } }
 .storm .maplibregl-ctrl-attrib a { color: var(--color-storm-text-secondary); }
 .storm .maplibregl-ctrl-attrib-button,
 .storm .maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button { background-color: transparent; filter: invert(1) opacity(0.6); }

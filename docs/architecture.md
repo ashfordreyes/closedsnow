@@ -4,8 +4,8 @@ One repo, one folder per component. Components do not import each other; they us
 
 | Component | Purpose | Language | Entry point | Port | Test command | Reads / writes | Container |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| `web/` | Chat page (`/`), Storm Watch map (`/map`), login | TypeScript, React, Vite | `npm run dev` / built `dist/` | 5173 dev | `npm test` | calls `/api/*`, `/v1/*` | built into the gateway image |
-| `api/` | Guide harness (agent loop, tools, number check) | Python 3.12, FastAPI, Pydantic AI | `uvicorn guide.app:app_factory --factory` | 8100 | `uv run pytest -q` | reads `datasets/`, `observations/` (later); writes guide log | `api/Containerfile` |
+| `web/` | Dashboard (`/`: radar map with the guide chat docked, ADR-0045), about page, login | TypeScript, React, Vite | `npm run dev` / built `dist/` | 5173 dev | `npm test` | calls `/api/*`, `/v1/*` | built into the gateway image |
+| `api/` | Guide harness (agent loop, tools, number check) | Python 3.12, FastAPI, Pydantic AI | `uvicorn guide.app:app_factory --factory` | 8100 | `uv run pytest -q` | reads `datasets/`, `observations/` (later); writes guide log (turns and answer ratings, ADR-0049) | `api/Containerfile` |
 | `radar/` | NEXRAD, MRMS, GOES, NWS tile and data server | Python 3.12, FastAPI | `uvicorn app.main:app` | 8000 | `uv run pytest -q` | public data over HTTP/S3; writes cache | `radar/Containerfile` |
 | `vision/` | Webcam pipeline: capture to predict | Python 3.12, TF/Keras | `snowmaking` CLI | none | `uv run pytest -q` | writes the vision data root, `observations/latest.json` | `vision/Containerfile` (timer jobs) |
 | `forecast/` | Temperature forecast data prep | Python 3.12 | `scripts/download_hrrr.py` | none | none yet | writes `datasets/hrrr/` | none |

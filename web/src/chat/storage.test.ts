@@ -36,6 +36,15 @@ describe("chat storage", () => {
     expect(loadConversations("u", store)).toEqual([c]);
   });
 
+  it("round-trips the turn id and rating state, and treats an unknown rating as corrupt", () => {
+    const store = new FakeStorage();
+    const c: Conversation = { ...convo(1), messages: [{ role: "assistant", content: "a", turnId: "f".repeat(32), feedback: "good" }, { role: "assistant", content: "b", feedback: "ask" }] };
+    saveConversations("u", [c], store);
+    expect(loadConversations("u", store)).toEqual([c]);
+    store.setItem(storageKey("u"), JSON.stringify([{ ...c, messages: [{ role: "assistant", content: "a", feedback: "great" }] }]));
+    expect(loadConversations("u", store)).toEqual([]);
+  });
+
   it("keeps at most 50 conversations, dropping the oldest", () => {
     const store = new FakeStorage();
     const result = saveConversations("u", Array.from({ length: 60 }, (_, i) => convo(i)), store);

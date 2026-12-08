@@ -7,7 +7,7 @@ literal value.
 
 ## Settings
 
-The masthead Settings button opens the native settings dialog. The dialog uses the modal
+The masthead Settings gear (an icon button, `aria-label="Settings"`) opens the native settings dialog. The dialog uses the modal
 z-layer, panel spacing/radius tokens, a segmented Metric/Imperial button group for Units,
 and a Low-power rendering checkbox.
 
@@ -181,7 +181,7 @@ In rem, with fixed line heights.
 ### Case and tracking
 
 Sentence case everywhere, with no letter-spacing, including the site name and status strings
-("System online · Data current"). Uppercase appears only inside codes (`KTLX`, `REF`).
+("Live", "Data 14m old"). Uppercase appears only inside codes (`KTLX`, `REF`).
 
 ---
 
@@ -216,10 +216,11 @@ offset "hard" shadows.
 
 ### Screen regions
 
-The viewport is divided into **five regions that never overlap**, plus a sixth,
-non-interactive layer — the cursor tooltip — that floats above them. This is a hard
-invariant for the five: every fixed or absolutely positioned *interactive* element must
-belong to exactly one region, and regions are separated by at least `--space-4`.
+The page is laid out as **docked regions that never overlap** (ADR-0048): the masthead, the
+control panel and the map area are flex siblings, and the guide chat docks to the right of
+all three (ADR-0045). Only the map area carries floating elements (legends, attribution,
+progress band), and each owns its own edge or corner of it. A non-interactive cursor
+tooltip floats above everything.
 
 The cursor tooltip is exempt from the no-overlap invariant, but only because it is
 `pointer-events: none` and transient: it appears next to the pointer, tracks it, and
@@ -227,8 +228,8 @@ disappears on `mouseout`, so it can never trap focus or intercept a click meant 
 something beneath it. It must never contain a control — the moment it needs to be
 clickable, it has to become a real region instead.
 
-The `/3d` scene occupies the same map-canvas region `#map` does on `/`; the readout rail
-and overlay rail rules below apply on `/3d` unchanged. The one addition is the viewport
+The `/3d` scene occupies the same map-area region `#map` does on `/`; the control panel
+and map-area rules below apply on `/3d` unchanged. The one addition is the viewport
 gizmo, which takes the one corner no region claims — canvas top-right, below the
 masthead — and, like the tooltip, carries no chrome of its own.
 
@@ -240,54 +241,60 @@ depth sorting because the lowest sweep is coplanar with the ground near the rada
 ┌──────────────────────────────────────────────────┐
 │  MASTHEAD              (top, full width, 56px)   │
 ├──────────────────────────────────────────────────┤
-│ ┌────────────┐                                   │
-│ │ READOUT    │                                   │
-│ │ RAIL       │            MAP CANVAS             │
-│ │ 340px      │        (fills all remaining)      │
-│ │ (radar     │                    ┌────────────┐ │
-│ │  only)     │                    │ OVERLAY    │ │
-│ │            │                    │ RAIL 300px │ │
-│ └────────────┘                    │ picker +   │ │
-│  [basemap]  ATTRIBUTION           │ legend +   │ │
-│  (bottom-left)                    │  credit    │ │
-│                                   └────────────┘ │
-└──────────────────────────────────────────────────┘
-```
+├────────────┬─────────────────────────────────────┤
+│ CONTROL    │                                     │
+│ PANEL      │            MAP AREA                 │
+│ 320px      │        (fills all remaining)        │
+│ ▸ Radar    │                                     │
+│ ▸ Overlays │                       ┌───────────┐ │
+│ ▸ Basemap  │                       │ legends   │ │
+│            │  ATTRIBUTION          └───────────┘ │
+└────────────┴─────────────────────────────────────┘
 
-`[basemap]` is the icon button described in rule 4, layered just above the attribution
-strip rather than inside it.
+Phone (≤ 680px):            ┌──────────────────────┐
+                            │ MASTHEAD             │
+                            ├──────────────────────┤
+                            │ MAP AREA  ┌────────┐ │
+                            │           │legends │ │
+                            │           └────────┘ │
+                            │ ATTRIBUTION          │
+                            ├──────────────────────┤
+                            │ (open section,       │
+                            │  ≤ 60dvh, scrolls)   │
+                            ├──────────────────────┤
+                            │Radar|Overlays|Basemap│
+                            └──────────────────────┘
+```
 
 Rules:
 
-1. **Gutter** — overlays sit `--space-4` (16px) from the viewport edge and from the
-   masthead. On screens ≤ 680px the gutter is `--space-3`.
-2. **The readout rail is bounded.** Its height is capped at
-   `calc(100dvh - masthead - gutters - attribution strip)` and it scrolls internally. It
-   may never grow into the bottom-left attribution region.
-3. **The overlay rail is a flow container.** Anything pinned bottom-right (product legend,
-   site footer, future controls) is a *child* of the rail and stacks in normal flow
-   with a `--space-2` gap. Never pin a second element to the same corner with its own
-   `bottom` offset — that is how elements silently collide. The rail's first child is the
-   **product picker**, `flex: 1 1 auto; min-height: 0; overflow-y: auto`; the legend/credit
-   stack that follows it is `flex: none`. Because the rail's own `bottom` offset never
-   moves, the picker growing or shrinking with the product catalog never displaces the
-   legend/credit stack beneath it — it only changes how much of the rail's fixed height the
-   picker claims.
-4. **The map's own attribution owns the bottom-left corner** and nothing else may enter it,
-   with one documented exception: a single icon-only **basemap picker** button sits directly
-   above the attribution strip (`bottom: calc(var(--attribution-strip) + var(--space-2))`),
-   opening a flyout with the basemap `<select>`. It shares the corner's horizontal position
-   but never overlaps the strip itself, and nothing else may join it there. Its glyph is a
-   solid three-layer stack in the same filled, `currentColor` silhouette style as the
-   masthead settings gear; while the flyout is open (`aria-expanded="true"`) the button takes
-   the secondary button's pressed pairing (`--color-primary-dim` fill,
-   `--color-primary-strong` border, `--color-primary` glyph).
-5. Below 680px all overlays leave the fixed layer and become stacked document flow beneath
-   a 52dvh map; the region rules no longer apply because nothing is positioned.
-6. **Foreground progress band** — while a user-requested radar, composite, volume or
-   cross-section operation is running, a non-interactive band owns the viewport bottom.
-   Attribution, rails and status callouts shift above it from the shared height token. It
-   disappears on completion or failure; background polling never claims this region.
+1. **The control panel holds every map control** (`components/ControlPanel.tsx`), as one
+   list of sections (Radar, Overlays, Basemap) that drives both layouts, so desktop and
+   phone never drift apart. Nothing interactive floats over the map except MapLibre's own
+   attribution toggle.
+2. **Desktop: a docked left sidebar**, `--rail-width` (320px), opaque `--bg-panel` with a
+   right hairline. Each section is a native `<details>` disclosure (see Control group); its
+   body scrolls internally. A header button collapses it to a `--rail-collapsed-width`
+   (72px) rail of icon + text-label buttons, one per section; choosing one expands the
+   sidebar with that section open and focused. Rail labels are always visible, never
+   tooltip-only.
+3. **Phone: a bottom sheet.** The map fills the space between masthead and sheet. The sheet
+   is a tab bar (icon + label, ≥ 56px tall) that opens one section at a time above itself,
+   capped at 60dvh and scrolling; tapping the open tab or the hide button closes it. The
+   sheet is in flow, not over the map, so opening it shrinks the map instead of covering
+   the attribution. The guide chat stays a full-screen panel opened from the masthead.
+4. **Map-area floats.** Legends stack bottom-right (top-right on phones, where the
+   attribution spans the bottom), `--gutter` from the edges, at most `--overlay-rail-width`
+   wide, scrolling when they outgrow the map. The attribution owns bottom-left and caps its
+   width against the legend column using container units of the map area. Never pin a
+   second element to a corner with its own offset; add it to the corner's stack instead.
+5. **Gutter**: floats sit `--space-4` (16px) from the map area's edges; `--space-3` on phones.
+6. **Foreground progress band**: while a user-requested radar, composite, volume or
+   cross-section operation is running, a non-interactive band owns the map area's bottom.
+   Attribution and legends shift above it from the shared height token. It disappears on
+   completion or failure; background polling never claims this region.
+7. **Touch**: below 680px every control is at least 44px tall (buttons, fields, choice
+   rows, icon buttons).
 
 ### Z-index scale
 
@@ -331,6 +338,13 @@ values render as `—`, never as an empty cell.
   ring, `--color-primary` label. A secondary button floating over the map keeps
   `--bg-scrim` under that tint.
 - **Segmented**: `usa-button-group--segmented`; the filled segment is the current choice.
+- **Icon** (`iconBtn` in `ui.ts`): a borderless 36px square, `--text-secondary` glyph,
+  `--bg-panel-raised` on hover, the primary tint when pressed/expanded. Only for universal
+  glyphs (close, add, history, settings gear); it always carries `aria-label` and a matching
+  `title`. Anything less universal gets a visible text label (ADR-0047).
+
+One primary button per view. Everything else is secondary or icon, so the primary action
+stays the obvious one.
 
 USWDS makes every `usa-button` full width below 480px; chrome buttons (masthead, basemap,
 3D presets, dialog footer) reset to `width: auto`. Sentence case, verb labels, no
@@ -346,28 +360,33 @@ buttons drop to `--text-muted` with `cursor: not-allowed`; controls awaiting a r
 optional mono value on the right. Full width inside a panel. `usa-range` uses a
 `--border-control` track and a `--color-primary` thumb, and always shows its value.
 
-Mutually-exclusive choices (basemap, sweep, product) are a single `<select>` dropdown
+The basemap is the one exception: its five choices are a radio list in its own control
+panel section, where they cost no extra height while the section is closed (ADR-0048).
+Other mutually-exclusive choices (sweep, product) are a single `<select>` dropdown
 with this same recipe, not a radio group — a dropdown scales to any number of options
 without growing the panel's height, up to about 20 options. Beyond that, scrolling a
 native `<select>` stops being usable — use a combobox instead (below). A set of
-independent, non-exclusive overlay toggles is a list of **overlay tiles** (below).
+independent, non-exclusive overlay toggles is an **overlay list** (below).
 
-### Overlay tile
+### Overlay list
 
-Independent, non-exclusive map overlays render as a single-column `usa-fieldset` of
-`usa-checkbox__input--tile` checkboxes in the product picker, with the legend "Overlays"
-and an `n of N on` count. The visible box makes on/off unambiguous. Tile: `--bg-inset`
-fill, 1px `--border-control`, `--radius-md`, `--space-2`/`--space-3` padding, and **left
-padding fixed at USWDS's 2.5rem**, which clears the box (0.5rem + 2px + 1.25rem); never
-move the box or shrink that padding, or the box covers the label. Checked:
-`--color-primary-dim` fill, `--color-primary-strong` border. Hover: `--border-strong`.
+Independent, non-exclusive map overlays render in the product picker as one fieldset
+(legend "Overlays") of checkbox rows, grouped under small `--text-xs`/600 `--text-muted`
+headings: Radar, Hazards, Atmosphere, Reference. Spacing between groups, not a border per
+row, carries the structure (ADR-0047). A row is the checkbox, the label naming what the
+layer shows ("Warnings (TOR/SVR)", "Instability (MLCAPE)"), and the issuing source right-
+aligned in `--text-xs` `--text-muted` ("NWS", "SPC"). Never lead a label with the agency.
+Row: `--space-2` horizontal / 6px vertical padding, `--radius-sm`, `--bg-panel-raised` on
+hover, and the shared focus outline when its checkbox has keyboard focus. The checkbox
+alone shows on/off; there is no count of active layers.
 
 ### Control group
 
-A `usa-accordion` for a readout rail whose controls would otherwise outgrow the viewport.
-Groups are collapsed by default. The button (`--bg-panel-raised`, `--text-sm`/600) keeps a
-live value summary right-aligned in `--font-mono` `--text-2xs` `--text-secondary` (muted
-is below 4.5:1 on the raised fill); its contents follow the form-control recipe. A
+Each control panel section on desktop is a native `<details>`. Radar and Overlays start
+open; Basemap starts closed. The summary row (`--text-sm`/600 title, chevron that flips when
+open, `--bg-panel-raised` on hover) shows a live value summary right-aligned in
+`--font-mono` `--text-xs` `--text-muted` only while the section is closed ("KLWX · REF",
+"3 on", "Dark"; "Error" when a layer failed). Its contents follow the form-control recipe. A
 one-line `<select>` is never wrapped in a control group because the disclosure would add
 height rather than save it.
 
@@ -394,9 +413,12 @@ Age is judged against the source's own cadence: under 1.5 cadences is **Current*
 (`--color-positive`), up to 3 is **Delayed** (`--color-accent`), beyond is **Out of date**
 (`--color-critical`). A retained copy served while the upstream is failing is never
 Current. Sources with no fixed cadence (an issued outlook, a daily composite) show their
-age or date in `--text-muted` and are not judged. The summary line carries the worst case as
-"Data current" or "Data 14m old" with its own dot, so staleness is visible without opening
-the menu; color is always paired with that text. Pages register sources through
+age or date in `--text-muted` and are not judged. The masthead shows one summary item, a
+dot plus words, naming the worst problem first: "Service degraded", then "Data 14m old"
+(the worst judged source when it is not Current), then "Status unknown", otherwise "Live".
+Staleness is therefore visible without opening the menu, and color is always paired with
+text. The auto-refresh countdown lives inside the menu ("Next refresh in 46 s"), never in
+the bar (ADR-0047). Pages register sources through
 `lib/data-age.ts`; do not add per-page age badges.
 
 ### Feature progress
@@ -540,19 +562,12 @@ chrome.
 
 ### Attribution and credit
 
-Two distinct things — keep them visually and spatially separate:
-
-- **Imagery/basemap attribution** is the map's obligation. It stays in MapLibre's own
-  control, bottom-left, at `--text-xs` `--text-muted` on a `--bg-scrim` pill with
-  `--radius-sm`. Its content is generated from the active sources and must not be
-  hand-duplicated in markup.
-- **The site footer** (`components/SiteFooter.tsx`): a data-source line ("NOAA MRMS")
-  in `--text-secondary` and the Contact · Technical notes · Privacy · Terms links in
-  `--color-primary`, all `--text-xs`. On map views it is the last child of the
-  bottom-right overlay rail, right-aligned on a `--bg-scrim` pill (`--radius-sm`,
-  `--space-1`/`--space-2` padding) like the attribution, because it sits on imagery. On
-  document pages it closes the article on the page ground. There is no "visualized by"
-  credit.
+All data and imagery credit lives in one place: MapLibre's own attribution control,
+bottom-left, at `--text-xs` `--text-muted` on a `--bg-scrim` pill with `--radius-sm`. Its
+content is generated from the sources of the visible layers, so **every map source must
+declare its own `attribution`**, kept short because it wraps on phones ("Radar: NOAA
+NEXRAD", "Alerts: NOAA NWS"), and none may be hand-duplicated in markup. Map views have no separate
+site footer or data-source line (ADR-0047). There is no "visualized by" credit.
 
 Neither carries borders or weight above 400.
 

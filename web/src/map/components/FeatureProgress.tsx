@@ -10,7 +10,7 @@ export default function FeatureProgress({ progress }: { progress: FeatureProgres
   if (!progress) return null;
   const activeStep = Math.min(Math.max(progress.activeStep, 0), progress.steps.length - 1);
   return (
-    <section className="fixed inset-x-0 bottom-0 z-20 min-h-[var(--feature-progress-height)] border-t border-storm-border bg-storm-scrim px-5 pb-3 pt-2 backdrop-blur-md max-[680px]:px-3" aria-label={progress.label}>
+    <section className="absolute inset-x-0 bottom-0 z-20 min-h-[var(--feature-progress-height)] border-t border-storm-border bg-storm-scrim px-5 pb-3 pt-2 backdrop-blur-md max-[680px]:px-3" aria-label={progress.label}>
       <div className="mb-2 flex justify-between text-xs text-storm-text-secondary">
         <span>{progress.label}</span>
         <span className="font-mono text-storm-text-muted">Step {activeStep + 1} of {progress.steps.length}</span>
