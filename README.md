@@ -4,6 +4,8 @@
 
 **All prompts are logged in /docs/conversations/prompts.md, and prompts1.md**
 
+## What the app is
+
 **A ski guide you can chat with, for Massanutten and Wintergreen (Virginia), that shows its proof.**
 
 You tell it the kind of day you want: groomers or bumps, park, how much ice you can stand, which day. It checks live data first, then answers in a few sentences. The answer includes the numbers it used and, when it checked one, the webcam photo.
