@@ -23,6 +23,9 @@ HealthInterval=30s
 HealthStartPeriod=20s
 HealthRetries=3
 
+# Resource caps (ADR-0054): a runaway process is killed or throttled instead of starving the host.
+PodmanArgs=--memory=1g --cpus=1 --pids-limit=256
+
 [Service]
 Restart=on-failure
 RestartSec=5

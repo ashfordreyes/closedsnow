@@ -67,8 +67,8 @@ cd ~/closedsnow && git pull && closedsnow deploy
 - [ ] Automatic security updates on (`dnf-automatic` or `unattended-upgrades`), and a reboot window for kernel updates.
 - [ ] Rootless containers under a dedicated user with no sudo. Each container: non-root user, read-only root filesystem, `NoNewPrivileges`, all capabilities dropped, only the volumes it needs.
 - [ ] Secrets only as Podman secrets (`podman secret ls` shows names, never values). Never in the repo, an image, or a log. The scan in `.githooks` and CI guards the repo.
-- [ ] Cloudflare: a rate-limiting rule on `/api/*` (each request costs LLM money), "Always use HTTPS", HSTS on, and optionally Cloudflare Access in front while testing.
-- [ ] A **spend cap** on the Anthropic API key (in the Anthropic console).
+- [ ] Cloudflare: a rate-limiting rule on `/api/*` (each request costs LLM money), "Always use HTTPS", HSTS on, and optionally Cloudflare Access in front while testing. The services limit themselves too (ADR-0054, below); the Cloudflare rule stops floods before they reach your PC.
+- [ ] A **spend cap** on the Anthropic API key (in the Anthropic console), above the guide's own daily budget (`GUIDE_DAILY_BUDGET_USD`, default $5).
 - [ ] Firebase: only your domain under Authentication, Authorized domains; the guide runs with `FIREBASE_PROJECT_ID` and never `GUIDE_ALLOW_ANONYMOUS`.
 - [ ] Keep the radar secret out of the browser: only the gateway adds `x-radar-api-secret`, and it overwrites any value a client sends.
 
@@ -83,6 +83,17 @@ If a container is compromised, the attacker gets:
 | vision (timer) | the data volume, read-write | no secrets; the observe step has no network |
 
 None of them can reach the host's files beyond their mounts, run as root, or load kernel modules.
+
+## Limits (ADR-0054)
+
+| Layer | Limits | Change with |
+| --- | --- | --- |
+| Guide | 6 chats/min and 150/day per user; $5 and 1000 turns per UTC day in total; 4 turns at once; 90 s per turn; 20 messages, 128 KB per request | `GUIDE_*` in `deploy.env` (list in `api/README.md`) |
+| Radar | 1200 requests/min per client IP, burst 400 | `RADAR_RATE_PER_MINUTE`, `RADAR_RATE_BURST` in `deploy.env` (0 turns it off) |
+| Gateway | 256 KB bodies, 10 s headers, 30 s body, 2 min idle, 120 s to the guide's first byte, 60 s to radar's | `deploy/gateway/Caddyfile` |
+| Containers | memory guide 1 GB, radar 3 GB, gateway and tunnel 256 MB, vision 1 GB / 4 GB; 256 processes each; uvicorn concurrency guide 32, radar 200 | `PodmanArgs=` in each Quadlet, `CMD` in the Containerfiles |
+
+The memory caps are first guesses: watch `podman stats` during first use and raise any container that is OOM-killed (`journalctl --user -u closedsnow-<name>` shows it).
 
 ## Efficiency
 

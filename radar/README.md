@@ -26,6 +26,7 @@ Or run `closedsnow start dev` from the repository root, which starts it with the
 | `RADAR_ALLOWED_ORIGIN` | CORS origin, default `http://localhost:3000`. |
 | `RADAR_LOCAL_CACHE` | Cache folder when no bucket is set, default `/tmp/radar-cache`. In production this is a volume. |
 | `RADAR_CACHE_BUCKET` | Optional Google Cloud Storage cache bucket. Leave empty on the home server (ADR-0039). |
+| `RADAR_RATE_PER_MINUTE` / `RADAR_RATE_BURST` | Per-client request budget (ADR-0054), default 1200 a minute with a burst of 400, keyed on Cloudflare's `CF-Connecting-IP`. `0` turns it off. Over it: 429 with `Retry-After`. |
 | `NWS_USER_AGENT` | Contact string for NWS requests; NWS rejects requests without one. Copy `.env.example` to `.env` and set your own. |
 | `TROPOPOINT_GOES_PREFETCH` | Set to `0` to turn off the GOES prefetch thread (used in dev and tests). The name is kept from the old project. |
 

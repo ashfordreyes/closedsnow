@@ -15,6 +15,9 @@ ReadOnly=true
 NoNewPrivileges=true
 DropCapability=ALL
 
+# Resource caps (ADR-0054): a runaway process is killed or throttled instead of starving the host.
+PodmanArgs=--memory=256m --cpus=0.5 --pids-limit=256
+
 [Service]
 Restart=on-failure
 RestartSec=10

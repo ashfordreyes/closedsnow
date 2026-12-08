@@ -22,7 +22,10 @@ type PendingReply = {
 function errorForDisplay(error: unknown): NonNullable<StoredMessage["error"]> {
   const status = error instanceof ChatError ? error.status : 0;
   if (status === 401) return { status, message: SESSION_EXPIRED };
-  if (status === 429) return { status, message: "The guide is busy. Wait a moment and try again." };
+  // Limit refusals (ADR-0054) carry a message that says which limit and when to try again.
+  if (status === 413 || status === 429 || status === 503 || status === 504) {
+    return { status, message: error instanceof ChatError && error.message ? error.message : "The guide is busy. Wait a moment and try again." };
+  }
   if (status === 0) return { status, message: "Could not connect to the guide. Check your connection and try again." };
   return { status, message: "The guide could not finish its reply. Try again." };
 }
