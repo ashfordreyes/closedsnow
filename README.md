@@ -2,7 +2,7 @@
 
 ## Prompt Log
 
-**All prompts are logged in /docs/conversations/prompts.md, and prompts1.md
+**All prompts are logged in /docs/conversations/prompts.md, and prompts1.md**
 
 **A ski guide you can chat with, for Massanutten and Wintergreen (Virginia), that shows its proof.**
 
