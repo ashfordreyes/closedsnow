@@ -10,7 +10,7 @@ import sqlite3
 import threading
 import time
 from collections import defaultdict, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -44,26 +44,9 @@ class Limits:
 
     @classmethod
     def from_env(cls) -> "Limits":
-        names = {
-            "max_body_bytes": "GUIDE_MAX_BODY_BYTES",
-            "max_messages": "GUIDE_MAX_MESSAGES",
-            "max_message_chars": "GUIDE_MAX_MESSAGE_CHARS",
-            "max_total_chars": "GUIDE_MAX_TOTAL_CHARS",
-            "chats_per_minute": "GUIDE_CHATS_PER_MINUTE",
-            "chats_per_day": "GUIDE_CHATS_PER_DAY",
-            "webcam_per_minute": "GUIDE_WEBCAM_PER_MINUTE",
-            "feedback_per_minute": "GUIDE_FEEDBACK_PER_MINUTE",
-            "max_concurrent_turns": "GUIDE_MAX_CONCURRENT_TURNS",
-            "turn_timeout_s": "GUIDE_TURN_TIMEOUT_S",
-            "daily_budget_usd": "GUIDE_DAILY_BUDGET_USD",
-            "turns_per_day": "GUIDE_TURNS_PER_DAY",
-            "model_requests_per_run": "GUIDE_MODEL_REQUESTS_PER_RUN",
-            "tokens_per_run": "GUIDE_TOKENS_PER_RUN",
-            "max_output_tokens": "GUIDE_MAX_OUTPUT_TOKENS",
-        }
+        """Each field can be set by GUIDE_<FIELD NAME>, for example GUIDE_CHATS_PER_MINUTE."""
         defaults = cls()
-        return cls(**{field: _env(env, getattr(defaults, field)) for field, env in names.items()})
-
+        return cls(**{f.name: _env(f"GUIDE_{f.name.upper()}", getattr(defaults, f.name)) for f in fields(cls)})
 
 class RateLimiter:
     """Sliding-window counters keyed by (bucket, who). check() records the hit only when it is allowed."""
