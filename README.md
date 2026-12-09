@@ -1,8 +1,10 @@
 # ClosedSnow
 
+Open source under the [MIT License](LICENSE).
+
 ## Prompt Log
 
-**All prompts are logged in /docs/conversations/prompts.md, and prompts1.md**
+Every prompt and agent reply is logged on each contributor's own machine, in `docs/conversations/prompts.md` (then `prompts1.md`, `prompts2.md`, ...). The logs are gitignored and never committed, so your prompts stay private by default (ADR-0058). Claude Code and Codex log automatically through hooks; see AGENTS.md section 1.
 
 ## What the app is
 
@@ -51,6 +53,12 @@ When you ask the guide something:
 2. The tools return typed results.
 3. The model writes a short answer using only those results.
 4. Code checks every number against the results. If a check fails, the model gets one retry, then a safe fallback answer is shown.
+
+## Stack diagram
+
+The full design, exported from the [Miro board](https://miro.com/app/board/uXjVEKyAdio=/). The board is the source of truth. This image is re-exported whenever the board changes (`docs/miro-export.py`, ADR-0056). Tag colors show how well I understand each part (key at the top of the diagram).
+
+[![ClosedSnow stack diagram](docs/miro-board.png)](docs/miro-board.png)
 
 ## The pieces
 

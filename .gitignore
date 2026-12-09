@@ -40,6 +40,12 @@ dist/
 .venv/
 __pycache__/
 
+# --- Conversation logs are local to each contributor, never committed (ADR-0058) ---
+/docs/conversations/prompts*.md
+/docs/conversations/archive/**/prompts.txt
+/docs/conversations/archive/**/prompt-log.md
+/docs/conversations/archive/**/docs-prompts.txt
+
 # Guide harness turn log (tokens, cost, tool calls)
 /api/guide-log.sqlite3
 

@@ -8,13 +8,15 @@ Component map: `docs/architecture.md` (one folder per component, ADR-0036).
 
 | Path | Purpose | Write mode |
 |---|---|---|
-| `docs/conversations/prompts.md`, `prompts1.md`, `prompts2.md`, ... | Log of every user prompt and agent reply | append only |
+| `docs/conversations/prompts.md`, `prompts1.md`, `prompts2.md`, ... | Log of every user prompt and agent reply, local to each contributor (gitignored, never committed, ADR-0058) | append only |
 | `changelog.txt` | One line per change: what, how, why | append only |
 | `docs/adr/NNNN-short-title.md` | Architecture decision records, one file each | add new files; only edit an old ADR's Status line |
 
 Never rewrite, reorder, or delete past lines in the prompt logs or `changelog.txt`. If an entry was wrong, append a correcting entry.
 
 ## 1. Conversation log — log every exchange
+
+The log is private to each contributor (ADR-0058): it lives on their own machine, is gitignored, and must never be committed, force-added, or quoted into committed files. Everything else in this section still applies locally.
 
 One line per message, in this exact format:
 
@@ -67,6 +69,7 @@ The Miro board (https://miro.com/app/board/uXjVEKyAdio=/, details in `docs/miro-
 
 - Read it (Miro MCP tools) before design or stack work. If it conflicts with an ADR or the code, ask the user, then fix whichever is wrong.
 - Update it in the same turn as any change that adds, removes or re-wires a component, and add a changelog line (`Miro board <id>` in the file column). Check that ADR numbers shown on the board exist in `docs/adr/`.
+- Keep the exported image current (ADR-0056). `docs/miro-board.png` is shown in README.md. Re-export it in the same turn as any board change you make. Also re-export it when the board you read differs from the image, for example after the user edited the board. To export, call `canvas_read_as_svg` on the whole board (get the scope from `canvas_search` overview, plus a margin), then run `python3 docs/miro-export.py <saved tool-result file>`. Look at the PNG before you commit it. Log it in `changelog.txt`. Full steps are in `docs/miro-board.md`.
 - Tag colors are the user's comfort level with that part (green understood, yellow mostly, orange partly, red not yet, purple idea, grey pill = unrated tool tag). Never recolor existing tags. Colors you put on new tags are guesses; say so in your reply.
 
 ## General working rules
